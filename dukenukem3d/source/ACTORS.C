@@ -4909,7 +4909,8 @@ void moveexplosions(void)  // STATNUM 5
 
 void moveeffectors(void)   //STATNUM 3
 {
-    long q, l, m, x, st, j, *t;
+    long q, m, x, st, j, *t;
+    intptr_t l;  // SDL port: also holds an address (was long)
     short i, k, nexti, nextk, p, sh, nextj;
     spritetype *s;
     sectortype *sc;
@@ -6468,9 +6469,9 @@ void moveeffectors(void)   //STATNUM 3
                 if( t[0] == 0 ) break;
 
                 if( s->ang == 1536 )
-                    l = (long) &sc->ceilingz;
+                    l = (intptr_t) &sc->ceilingz;  // SDL port: was (long)
                 else
-                    l = (long) &sc->floorz;
+                    l = (intptr_t) &sc->floorz;  // SDL port: was (long)
 
                 if( t[0] == 1 ) //Decide if the s->sectnum should go up or down
                 {

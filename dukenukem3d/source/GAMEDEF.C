@@ -472,7 +472,7 @@ char parsecommand(void)
             {
                 getlabel();
                 scriptptr--;
-                labelcode[labelcnt] = (long) scriptptr;
+                labelcode[labelcnt] = SCRIPTENC(scriptptr);  // SDL port: was (long) scriptptr
                 labelcnt++;
 
                 parsing_state = 1;
@@ -617,7 +617,7 @@ char parsecommand(void)
                         break;
                     }
                 if(i == labelcnt)
-                    labelcode[labelcnt++] = (long) scriptptr;
+                    labelcode[labelcnt++] = SCRIPTENC(scriptptr);  // SDL port: was (long) scriptptr
                 for(j=0;j<2;j++)
                 {
                     if(keyword() >= 0) break;
@@ -763,7 +763,7 @@ char parsecommand(void)
                     }
 
                 if(i == labelcnt)
-                    labelcode[labelcnt++] = (long) scriptptr;
+                    labelcode[labelcnt++] = SCRIPTENC(scriptptr);  // SDL port: was (long) scriptptr
 
                 for(j=0;j<3;j++)
                 {
@@ -817,7 +817,7 @@ char parsecommand(void)
                     }
 
                 if(i == labelcnt)
-                    labelcode[labelcnt++] = (long) scriptptr;
+                    labelcode[labelcnt++] = SCRIPTENC(scriptptr);  // SDL port: was (long) scriptptr
 
                 for(j=0;j<5;j++)
                 {
@@ -994,7 +994,7 @@ char parsecommand(void)
                 tempscrptr = scriptptr;
                 scriptptr++; //Leave a spot for the fail location
                 parsecommand();
-                *tempscrptr = (long) scriptptr;
+                *tempscrptr = SCRIPTENC(scriptptr);  // SDL port: was (long) scriptptr
             }
             else
             {
@@ -1075,7 +1075,7 @@ char parsecommand(void)
 
             parsecommand();
 
-            *tempscrptr = (long) scriptptr;
+            *tempscrptr = SCRIPTENC(scriptptr);  // SDL port: was (long) scriptptr
 
             checking_ifelse++;
             return 0;
@@ -1502,7 +1502,7 @@ void loadefs(char *filenam,char *mptr)
 
     textptr[fs - 2] = 0;
 
-    clearbuf(actorscrptr,MAXSPRITES,0L);
+    clearbuf((intptr_t)actorscrptr,MAXSPRITES*sizeof(actorscrptr[0])/4,0L);  // SDL port: MAXSPRITES entries, 64-bit pointers
     clearbufbyte(actortype,MAXSPRITES,0L);
 
     labelcnt = 0;
@@ -1513,7 +1513,7 @@ void loadefs(char *filenam,char *mptr)
     total_lines = 0;
 
     passone(); //Tokenize
-    *script = (long) scriptptr;
+    *script = SCRIPTENC(scriptptr);  // SDL port: was (long) scriptptr
 
     if(warning|error)
         printf("Found %ld warning(s), %ld error(s).\n",warning,error);
@@ -1677,7 +1677,7 @@ void alterang(short a)
     short aang, angdif, goalang,j;
     long ticselapsed, *moveptr;
 
-    moveptr = (long *)g_t[1];
+    moveptr = SCRIPTDEC(g_t[1]);  // SDL port: was (long *)g_t[1]
 
     ticselapsed = (g_t[0])&31;
 
@@ -1809,7 +1809,7 @@ void move()
         return;
     }
 
-    moveptr = (long *)g_t[1];
+    moveptr = SCRIPTDEC(g_t[1]);  // SDL port: was (long *)g_t[1]
 
     if(a&geth) g_sp->xvel += (*moveptr-g_sp->xvel)>>1;
     if(a&getv) g_sp->zvel += ((*(moveptr+1)<<4)-g_sp->zvel)>>1;
@@ -1948,7 +1948,7 @@ void parseifelse(long condition)
     }
     else
     {
-        insptr = (long *) *(insptr+1);
+        insptr = SCRIPTDEC(*(insptr+1));  // SDL port: was (long *) *(insptr+1)
         if(*insptr == 10)
         {
             insptr+=2;
@@ -2099,9 +2099,9 @@ char parse(void)
         case 24:
             insptr++;
             g_t[5] = *insptr;
-            g_t[4] = *(long *)(g_t[5]);       // Action
-            g_t[1] = *(long *)(g_t[5]+4);       // move
-            g_sp->hitag = *(long *)(g_t[5]+8);    // Ai
+            g_t[4] = *SCRIPTDEC(g_t[5]);  // SDL port: was *(long *)       // Action
+            g_t[1] = *SCRIPTDEC(g_t[5]+4);  // SDL port: was *(long *)       // move
+            g_sp->hitag = *SCRIPTDEC(g_t[5]+8);  // SDL port: was *(long *)    // Ai
             g_t[0] = g_t[2] = g_t[3] = 0;
             if(g_sp->hitag&random_angle)
                 g_sp->ang = TRAND&2047;
@@ -2128,7 +2128,7 @@ char parse(void)
                 hittype[g_i].timetosleep = SLEEPTIME;
             break;
         case 10:
-            insptr = (long *) *(insptr+1);
+            insptr = SCRIPTDEC(*(insptr+1));  // SDL port: was (long *) *(insptr+1)
             break;
         case 100:
             insptr++;
@@ -2481,7 +2481,7 @@ char parse(void)
 
                 tempscrptr = insptr+2;
 
-                insptr = (long *) *(insptr+1);
+                insptr = SCRIPTDEC(*(insptr+1));  // SDL port: was (long *) *(insptr+1)
                 while(1) if(parse()) break;
                 insptr = tempscrptr;
             }
@@ -3054,13 +3054,13 @@ void execute(short i,short p,long x)
     if(g_t[4])
     {
         g_sp->lotag += TICSPERFRAME;
-        if(g_sp->lotag > *(long *)(g_t[4]+16) )
+        if(g_sp->lotag > *SCRIPTDEC(g_t[4]+16) )  // SDL port: was *(long *)
         {
             g_t[2]++;
             g_sp->lotag = 0;
-            g_t[3] +=  *(long *)( g_t[4]+12 );
+            g_t[3] +=  *SCRIPTDEC( g_t[4]+12 );  // SDL port: was *(long *)
         }
-        if( klabs(g_t[3]) >= klabs( *(long *)(g_t[4]+4) * *(long *)(g_t[4]+12) ) )
+        if( klabs(g_t[3]) >= klabs( *SCRIPTDEC(g_t[4]+4) * *SCRIPTDEC(g_t[4]+12) ) )  // SDL port: was *(long *)
             g_t[3] = 0;
     }
 

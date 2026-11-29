@@ -1,6 +1,9 @@
 // "Build Engine & Tools" Copyright (c) 1993-1997 Ken Silverman
 // Ken Silverman's official web site: "http://www.advsys.net/ken"
 // See the included license file "BUILDLIC.TXT" for license info.
+// This file has been modified from Ken Silverman's original release
+
+#ifdef __WATCOMC__  // SDL port: Watcom inline asm; ves2_sdl.h has the C versions
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -773,3 +776,7 @@ VBE_getPalette(long start, long num, char *dapal)
 	if (i != 0x004f) return(0);
 	return(1);
 }
+
+#else
+#include "ves2_sdl.h"
+#endif

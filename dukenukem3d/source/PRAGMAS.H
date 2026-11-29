@@ -24,6 +24,8 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
 
+#ifdef __WATCOMC__  // SDL port: Watcom inline asm; pragmas_c.h has the C versions
+
 static long dmval;
 
 #pragma aux sqr =\
@@ -1958,3 +1960,7 @@ static long timeroffs1mhz;
 #pragma aux printchrasm =\
         "rep stosw",\
         parm [edi][ecx][eax]\
+
+#else
+#include "pragmas_c.h"
+#endif

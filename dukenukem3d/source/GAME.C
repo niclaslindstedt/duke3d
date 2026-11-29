@@ -1945,7 +1945,7 @@ void binscreen(void)
     fil = kopen4load("duke3d.bin",1);
 #endif
     if(fil == -1) return;
-    kread(fil,(char *)0xb8000,4000);
+    kread(fil,(char *)dos_textscreen,4000);  // SDL port: text mode screen buffer (was 0xb8000)
     kclose(fil);
 }
 
@@ -2816,7 +2816,7 @@ void displayrooms(short snum,long smoothratio)
         {
             walock[MAXTILES-1] = 254;
             if (waloff[MAXTILES-1] == 0)
-                allocache((long *)&waloff[MAXTILES-1],100*160,&walock[MAXTILES-1]);
+                allocache((intptr_t *)&waloff[MAXTILES-1],100*160,&walock[MAXTILES-1]);  // SDL port: intptr_t (was long)
             setviewtotile(MAXTILES-1,100L,160L);
         }
         else if( ( ud.screen_tilting && p->rotscrnang ) || ud.detail==0 )
@@ -5408,7 +5408,7 @@ void animatesprites(long x,long y,short a,long smoothratio)
         {
             if(t4)
             {
-                l = *(long *)(t4+8);
+                l = *SCRIPTDEC(t4+8);  // SDL port: was *(long *)(t4+8)
 
                 switch( l )
                 {
@@ -5456,7 +5456,7 @@ void animatesprites(long x,long y,short a,long smoothratio)
                         break;
                 }
 
-                t->picnum += k + ( *(long *)t4 ) + l * t3;
+                t->picnum += k + ( *SCRIPTDEC(t4) ) + l * t3;  // SDL port: was *(long *)t4
 
                 if(l > 0) while(tilesizx[t->picnum] == 0 && t->picnum > 0 )
                     t->picnum -= l;       //Hack, for actors
@@ -6907,7 +6907,7 @@ void printstr(short x, short y, char string[81], char attribute)
         while (string[i] != 0)
         {
                 character = string[i];
-                printchrasm(0xb8000+(long)pos,1L,((long)attribute<<8)+(long)character);
+                printchrasm(FP_OFF(dos_textscreen)+(long)pos,1L,((long)attribute<<8)+(long)character);  // SDL port: was 0xb8000
                 i++;
                 pos+=2;
         }
@@ -7699,7 +7699,7 @@ char opendemoread(char which_demo) // 0 = mine
      kread(recfilep,(int32 *)&ud.m_respawn_items,sizeof(int32));
      kread(recfilep,(int32 *)&ud.m_respawn_inventory,sizeof(int32));
      kread(recfilep,(int32 *)&ud.playerai,sizeof(int32));
-     kread(recfilep,(char *)&ud.user_name[0][0],sizeof(ud.user_name),1);
+     kread(recfilep,(char *)&ud.user_name[0][0],sizeof(ud.user_name));  // SDL port: extra 4th argument (ignored by Watcom) removed
      kread(recfilep,(int32 *)&ud.auto_run,sizeof(int32));
      kread(recfilep,(char *)boardfilename,sizeof(boardfilename));
      if( boardfilename[0] != 0 )
@@ -7709,7 +7709,7 @@ char opendemoread(char which_demo) // 0 = mine
      }
 
      for(i=0;i<ud.multimode;i++)
-        kread(recfilep,(int32 *)&ps[i].aim_mode,sizeof(char),1);
+        kread(recfilep,(int32 *)&ps[i].aim_mode,sizeof(char));  // SDL port: extra 4th argument (ignored by Watcom) removed
      ud.god = ud.cashman = ud.eog = ud.showallmap = 0;
      ud.clipping = ud.scrollmode = ud.overhead_on = 0;
      ud.showweapons =  ud.pause_on = ud.auto_run = 0;

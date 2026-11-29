@@ -115,7 +115,7 @@ void cmenu(short cm)
 }
 
 
-void savetemp(char *fn,long daptr,long dasiz)
+void savetemp(char *fn,intptr_t daptr,long dasiz)  // SDL port: daptr is an address (was long)
 {
     int fp;
 
@@ -318,16 +318,15 @@ loadplayer(signed char spot)
      for(i=0;i<MAXSCRIPTSIZE;i++)
         if( scriptptrs[i] )
      {
-         j = (long)script[i]+(long)&script[0];
+         j = (long)script[i]+SCRIPTENC(&script[0]);  // SDL port: was (long)&script[0]
          script[i] = j;
      }
 
-     kdfread(&actorscrptr[0],4,MAXTILES,fil);
-     for(i=0;i<MAXTILES;i++)
-         if(actorscrptr[i])
-     {
-        j = (long)actorscrptr[i]+(long)&script[0];
-        actorscrptr[i] = (long *)j;
+     {   // SDL port: actorscrptr[] (64-bit pointers) is stored as 32-bit offsets, as on DOS
+        static long offs[MAXTILES];
+        kdfread(&offs[0],4,MAXTILES,fil);
+        for(i=0;i<MAXTILES;i++)
+            actorscrptr[i] = offs[i] ? (long *)((char *)&script[0]+offs[i]) : 0;
      }
 
      kdfread(&scriptptrs[0],1,MAXSPRITES,fil);
@@ -335,7 +334,7 @@ loadplayer(signed char spot)
 
      for(i=0;i<MAXSPRITES;i++)
      {
-        j = (long)(&script[0]);
+        j = SCRIPTENC(&script[0]);  // SDL port: was (long)(&script[0])
         if( scriptptrs[i]&1 ) T2 += j;
         if( scriptptrs[i]&2 ) T5 += j;
         if( scriptptrs[i]&4 ) T6 += j;
@@ -347,8 +346,11 @@ loadplayer(signed char spot)
 
          kdfread(&animatecnt,sizeof(animatecnt),1,fil);
          kdfread(&animatesect[0],2,MAXANIMATES,fil);
-         kdfread(&animateptr[0],4,MAXANIMATES,fil);
-     for(i = animatecnt-1;i>=0;i--) animateptr[i] = (long *)((long)animateptr[i]+(long)(&sector[0]));
+     {   // SDL port: animateptr[] (64-bit pointers) is stored as 32-bit offsets, as on DOS
+        static long offs[MAXANIMATES];
+        kdfread(&offs[0],4,MAXANIMATES,fil);
+        for(i = animatecnt-1;i>=0;i--) animateptr[i] = (long *)((char *)&sector[0]+offs[i]);
+     }
          kdfread(&animategoal[0],4,MAXANIMATES,fil);
          kdfread(&animatevel[0],4,MAXANIMATES,fil);
 
@@ -586,10 +588,10 @@ saveplayer(signed char spot)
 
      for(i=0;i<MAXSCRIPTSIZE;i++)
      {
-          if( (long)script[i] >= (long)(&script[0]) && (long)script[i] < (long)(&script[MAXSCRIPTSIZE]) )
+          if( (long)script[i] >= SCRIPTENC(&script[0]) && (long)script[i] < SCRIPTENC(&script[MAXSCRIPTSIZE]) )  // SDL port: was (long)(&script[..])
           {
                 scriptptrs[i] = 1;
-                j = (long)script[i] - (long)&script[0];
+                j = (long)script[i] - SCRIPTENC(&script[0]);
                 script[i] = j;
           }
           else scriptptrs[i] = 0;
@@ -601,22 +603,15 @@ saveplayer(signed char spot)
      for(i=0;i<MAXSCRIPTSIZE;i++)
         if( scriptptrs[i] )
      {
-        j = script[i]+(long)&script[0];
+        j = script[i]+SCRIPTENC(&script[0]);  // SDL port: was (long)&script[0]
         script[i] = j;
      }
 
-     for(i=0;i<MAXTILES;i++)
-         if(actorscrptr[i])
-     {
-        j = (long)actorscrptr[i]-(long)&script[0];
-        actorscrptr[i] = (long *)j;
-     }
-     dfwrite(&actorscrptr[0],4,MAXTILES,fil);
-     for(i=0;i<MAXTILES;i++)
-         if(actorscrptr[i])
-     {
-         j = (long)actorscrptr[i]+(long)&script[0];
-         actorscrptr[i] = (long *)j;
+     {   // SDL port: actorscrptr[] (64-bit pointers) is stored as 32-bit offsets, as on DOS
+        static long offs[MAXTILES];
+        for(i=0;i<MAXTILES;i++)
+            offs[i] = actorscrptr[i] ? (long)((char *)actorscrptr[i]-(char *)&script[0]) : 0;
+        dfwrite(&offs[0],4,MAXTILES,fil);
      }
 
      for(i=0;i<MAXSPRITES;i++)
@@ -625,19 +620,19 @@ saveplayer(signed char spot)
 
         if(actorscrptr[PN] == 0) continue;
 
-        j = (long)&script[0];
+        j = SCRIPTENC(&script[0]);  // SDL port: was (long)&script[0]
 
-        if(T2 >= j && T2 < (long)(&script[MAXSCRIPTSIZE]) )
+        if(T2 >= j && T2 < SCRIPTENC(&script[MAXSCRIPTSIZE]) )  // SDL port: was (long)(&script[MAXSCRIPTSIZE])
         {
             scriptptrs[i] |= 1;
             T2 -= j;
         }
-        if(T5 >= j && T5 < (long)(&script[MAXSCRIPTSIZE]) )
+        if(T5 >= j && T5 < SCRIPTENC(&script[MAXSCRIPTSIZE]) )  // SDL port: was (long)(&script[MAXSCRIPTSIZE])
         {
             scriptptrs[i] |= 2;
             T5 -= j;
         }
-        if(T6 >= j && T6 < (long)(&script[MAXSCRIPTSIZE]) )
+        if(T6 >= j && T6 < SCRIPTENC(&script[MAXSCRIPTSIZE]) )  // SDL port: was (long)(&script[MAXSCRIPTSIZE])
         {
             scriptptrs[i] |= 4;
             T6 -= j;
@@ -650,7 +645,7 @@ saveplayer(signed char spot)
     for(i=0;i<MAXSPRITES;i++)
     {
         if(actorscrptr[PN] == 0) continue;
-        j = (long)&script[0];
+        j = SCRIPTENC(&script[0]);  // SDL port: was (long)&script[0]
 
         if(scriptptrs[i]&1)
             T2 += j;
@@ -665,9 +660,12 @@ saveplayer(signed char spot)
      dfwrite(&pskyoff[0],sizeof(pskyoff[0]),MAXPSKYTILES,fil);
          dfwrite(&animatecnt,sizeof(animatecnt),1,fil);
          dfwrite(&animatesect[0],2,MAXANIMATES,fil);
-         for(i = animatecnt-1;i>=0;i--) animateptr[i] = (long *)((long)animateptr[i]-(long)(&sector[0]));
-         dfwrite(&animateptr[0],4,MAXANIMATES,fil);
-         for(i = animatecnt-1;i>=0;i--) animateptr[i] = (long *)((long)animateptr[i]+(long)(&sector[0]));
+     {   // SDL port: animateptr[] (64-bit pointers) is stored as 32-bit offsets, as on DOS
+        static long offs[MAXANIMATES];
+        memset(offs,0,sizeof(offs));
+        for(i = animatecnt-1;i>=0;i--) offs[i] = (long)((char *)animateptr[i]-(char *)&sector[0]);
+        dfwrite(&offs[0],4,MAXANIMATES,fil);
+     }
          dfwrite(&animategoal[0],4,MAXANIMATES,fil);
          dfwrite(&animatevel[0],4,MAXANIMATES,fil);
 
@@ -3465,7 +3463,7 @@ void playanm(char *fn,char t)
     walock[MAXTILES-3-t] = 219+t;
 
     if(anim == 0 || lastanimhack != (MAXTILES-3-t))
-        allocache((long *)&anim,length+sizeof(anim_t),&walock[MAXTILES-3-t]);
+        allocache((intptr_t *)&anim,length+sizeof(anim_t),&walock[MAXTILES-3-t]);  // SDL port: intptr_t (was long)
 
     animbuf = (char *)(FP_OFF(anim)+sizeof(anim_t));
 

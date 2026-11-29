@@ -53,7 +53,7 @@ typedef int32                   fixed;
 typedef int32                   boolean;
 typedef float                   float32;
 typedef double                  float64;
-typedef long double             float128;
+typedef double                  float128;  // SDL port: was long double ("long" is a macro for int, see sdl/compat.h)
 typedef float64                 appfloat;
 
 #define MAXINT32                0x7fffffff

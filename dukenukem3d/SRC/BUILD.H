@@ -1,6 +1,7 @@
 // "Build Engine & Tools" Copyright (c) 1993-1997 Ken Silverman
 // Ken Silverman's official web site: "http://www.advsys.net/ken"
 // See the included license file "BUILDLIC.TXT" for license info.
+// This file has been modified from Ken Silverman's original release
 
 #define MAXSECTORS 1024
 #define MAXWALLS 8192
@@ -151,7 +152,8 @@ EXTERN short nextspritesect[MAXSPRITES], nextspritestat[MAXSPRITES];
 
 EXTERN short tilesizx[MAXTILES], tilesizy[MAXTILES];
 EXTERN char walock[MAXTILES];
-EXTERN long numtiles, picanm[MAXTILES], waloff[MAXTILES];
+EXTERN long numtiles, picanm[MAXTILES];
+EXTERN intptr_t waloff[MAXTILES];  // SDL port: tile addresses (was long)
 
 	//These variables are for auto-mapping with the draw2dscreen function.
 	//When you load a new board, these bits are all set to 0 - since
@@ -276,3 +278,7 @@ OTHER VARIABLES:
 		NUMSECTORS - the total number of existing sectors.  Modified every time
 			you call the loadboard function.
 ***************************************************************************/
+
+#ifndef __WATCOMC__  // SDL port: prototypes of the engine functions
+#include "protos_engine.h"
+#endif

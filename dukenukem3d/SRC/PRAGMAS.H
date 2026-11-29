@@ -1,6 +1,9 @@
 // "Build Engine & Tools" Copyright (c) 1993-1997 Ken Silverman
 // Ken Silverman's official web site: "http://www.advsys.net/ken"
 // See the included license file "BUILDLIC.TXT" for license info.
+// This file has been modified from Ken Silverman's original release
+
+#ifdef __WATCOMC__  // SDL port: Watcom inline asm; pragmas_c.h has the C versions
 
 static long dmval;
 
@@ -1932,3 +1935,7 @@ static long timeroffs1mhz;
 	"add eax, 0x0fff0000",\
 	"skipit:",\
 	parm [ebx][eax]\
+
+#else
+#include "pragmas_c.h"
+#endif

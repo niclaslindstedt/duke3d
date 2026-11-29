@@ -1,6 +1,7 @@
 // "Build Engine & Tools" Copyright (c) 1993-1997 Ken Silverman
 // Ken Silverman's official web site: "http://www.advsys.net/ken"
 // See the included license file "BUILDLIC.TXT" for license info.
+// This file has been modified from Ken Silverman's original release
 
 #define SUPERBUILD
 
@@ -12,8 +13,8 @@
 #include <dos.h>
 #include <fcntl.h>
 #include <io.h>
-#include <sys\types.h>
-#include <sys\stat.h>
+#include <sys/types.h>  // SDL port: was <sys\types.h>
+#include <sys/stat.h>   // SDL port: was <sys\stat.h>
 #include <conio.h>
 #include <i86.h>
 #include "build.h"
@@ -25,8 +26,10 @@ volatile char oa1, o3c2, ortca, ortcb, overtbits, laststereoint;
 
 #include "ves2.h"
 
+#ifdef __WATCOMC__  // SDL port
 #pragma intrinsic(min);
 #pragma intrinsic(max);
+#endif
 
 #define MAXCLIPNUM 512
 #define MAXPERMS 512
@@ -38,25 +41,40 @@ volatile char oa1, o3c2, ortca, ortcb, overtbits, laststereoint;
 
 	//MUST CALL MALLOC THIS WAY TO FORCE CALLS TO KMALLOC!
 void *kmalloc(size_t size) { return(malloc(size)); }
+#ifdef __WATCOMC__  // SDL port
 void *kkmalloc(size_t size);
 #pragma aux kkmalloc =\
 	"call kmalloc",\
 	parm [eax]\
 
+#else
+#define kkmalloc kmalloc
+#endif
+
 	//MUST CALL FREE THIS WAY TO FORCE CALLS TO KFREE!
 void kfree(void *buffer) { free(buffer); }
+#ifdef __WATCOMC__  // SDL port
 void kkfree(void *buffer);
 #pragma aux kkfree =\
 	"call kfree",\
 	parm [eax]\
 
+#else
+#define kkfree kfree
+#endif
+
 #ifdef SUPERBUILD
 	//MUST CALL LOADVOXEL THIS WAY BECAUSE WATCOM STINKS!
 void loadvoxel(long voxindex) { }
+#ifdef __WATCOMC__  // SDL port
 void kloadvoxel(long voxindex);
 #pragma aux kloadvoxel =\
 	"call loadvoxel",\
 	parm [eax]\
+
+#else
+#define kloadvoxel loadvoxel
+#endif
 
 	//These variables need to be copied into BUILD
 #define MAXXSIZ 128
@@ -64,7 +82,8 @@ void kloadvoxel(long voxindex);
 #define MAXZSIZ 200
 #define MAXVOXELS 512
 #define MAXVOXMIPS 5
-long voxoff[MAXVOXELS][MAXVOXMIPS], voxlock[MAXVOXELS][MAXVOXMIPS];
+intptr_t voxoff[MAXVOXELS][MAXVOXMIPS];  // SDL port: addresses (was long)
+long voxlock[MAXVOXELS][MAXVOXMIPS];
 static long ggxinc[MAXXSIZ+1], ggyinc[MAXXSIZ+1];
 static long lowrecip[1024], nytooclose, nytoofar;
 static unsigned long distrecip[16384];
@@ -85,7 +104,7 @@ static short *dotp1[MAXYDIM], *dotp2[MAXYDIM];
 static unsigned char tempbuf[MAXWALLS];
 
 long ebpbak, espbak;
-long slopalookup[2048];
+intptr_t slopalookup[2048];  // SDL port: palookup addresses (was long)
 
 static char permanentlock = 255;
 long artversion, mapversion;
@@ -116,6 +135,7 @@ char britable[16][64];
 char textfont[1024], smalltextfont[1024];
 
 static char kensmessage[128];
+#ifdef __WATCOMC__  // SDL port
 #pragma aux getkensmessagecrc =\
 	"xor eax, eax",\
 	"mov ecx, 32",\
@@ -126,6 +146,10 @@ static char kensmessage[128];
 	"loop short beg",\
 	parm [ebx]\
 	modify exact [eax ebx ecx edx]\
+
+#else
+static long getkensmessagecrc(intptr_t b);  // SDL port: C version below
+#endif
 
 static long xb1[MAXWALLSB], yb1[MAXWALLSB], xb2[MAXWALLSB], yb2[MAXWALLSB];
 static long rx1[MAXWALLSB], ry1[MAXWALLSB], rx2[MAXWALLSB], ry2[MAXWALLSB];
@@ -152,7 +176,8 @@ static long swplc[MAXXDIM], lplc[MAXXDIM];
 static long swall[MAXXDIM], lwall[MAXXDIM+4];
 long xdimen = -1, xdimenrecip, halfxdimen, xdimenscale, xdimscale;
 long wx1, wy1, wx2, wy2, ydimen;
-long viewoffset, frameoffset;
+long viewoffset;
+intptr_t frameoffset;  // SDL port: address (was long)
 
 static long rxi[8], ryi[8], rzi[8], rxi2[8], ryi2[8], rzi2[8];
 static long xsi[8], ysi[8], *horizlookup, *horizlookup2, horizycent;
@@ -168,12 +193,14 @@ char globparaceilclip, globparaflorclip;
 
 long xyaspect, viewingrangerecip;
 
-long asm1, asm2, asm3, asm4;
-long vplce[4], vince[4], palookupoffse[4], bufplce[4];
+intptr_t asm1, asm2, asm3, asm4;  // SDL port: also hold addresses (were long)
+long vplce[4], vince[4];
+intptr_t palookupoffse[4], bufplce[4];  // SDL port: addresses (were long)
 char globalxshift, globalyshift;
 long globalxpanning, globalypanning, globalshade;
 short globalpicnum, globalshiftval;
-long globalzd, globalbufplc, globalyscale, globalorientation;
+long globalzd, globalyscale, globalorientation;
+intptr_t globalbufplc;  // SDL port: address (was long)
 long globalx1, globaly1, globalx2, globaly2, globalx3, globaly3, globalzx;
 long globalx, globaly, globalz;
 
@@ -249,6 +276,7 @@ static long mirrorsx1, mirrorsy1, mirrorsx2, mirrorsy2;
 
 long totalclocklock;
 
+#ifdef __WATCOMC__  // SDL port: A.ASM; sdl/a_c.c is its C version
 extern long mmxoverlay();
 #pragma aux mmxoverlay modify [eax ebx ecx edx];
 extern long sethlinesizes(long,long,long);
@@ -415,6 +443,11 @@ extern long drawslab(long,long,long,long,long,long);
 	parm [eax][ebx][ecx][edx]\
 	modify exact [eax ebx ecx edx]\
 
+#else
+#include "a_c.h"
+#include "engine_c.h"  // SDL port: C versions of the inline asm above
+#endif
+
 drawrooms(long daposx, long daposy, long daposz,
 			 short daang, long dahoriz, short dacursectnum)
 {
@@ -479,7 +512,7 @@ drawrooms(long daposx, long daposy, long daposz,
 
 	frameoffset = frameplace+viewoffset;
 
-	clearbufbyte((long)(&gotsector[0]),(long)((numsectors+7)>>3),0L);
+	clearbufbyte((intptr_t)(&gotsector[0]),(long)((numsectors+7)>>3),0L);  // SDL port: intptr_t (was long)
 
 	shortptr1 = (short *)&startumost[windowx1];
 	shortptr2 = (short *)&startdmost[windowx1];
@@ -552,7 +585,7 @@ drawrooms(long daposx, long daposy, long daposz,
 
 	while ((numbunches > 0) && (numhits > 0))
 	{
-		clearbuf((long)(&tempbuf[0]),(long)((numbunches+3)>>2),0L);
+		clearbuf((intptr_t)(&tempbuf[0]),(long)((numbunches+3)>>2),0L);  // SDL port: intptr_t (was long)
 		tempbuf[0] = 1;
 
 		closest = 0;              //Almost works, but not quite :(
@@ -951,7 +984,7 @@ drawalls (long bunch)
 						smostwall[smostwallcnt] = z;
 						smostwalltype[smostwallcnt] = 1;   //1 for umost
 						smostwallcnt++;
-						copybufbyte((long)&umost[x1],(long)&smost[smostcnt],i*sizeof(smost[0]));
+						copybufbyte((intptr_t)&umost[x1],(intptr_t)&smost[smostcnt],i*sizeof(smost[0]));  // SDL port: intptr_t (was long)
 						smostcnt += i;
 					}
 				}
@@ -1056,7 +1089,7 @@ drawalls (long bunch)
 						smostwall[smostwallcnt] = z;
 						smostwalltype[smostwallcnt] = 2;   //2 for dmost
 						smostwallcnt++;
-						copybufbyte((long)&dmost[x1],(long)&smost[smostcnt],i*sizeof(smost[0]));
+						copybufbyte((intptr_t)&dmost[x1],(intptr_t)&smost[smostcnt],i*sizeof(smost[0]));  // SDL port: intptr_t (was long)
 						smostcnt += i;
 					}
 				}
@@ -1545,7 +1578,9 @@ florscan (long x1, long x2, long sectnum)
 
 wallscan(long x1, long x2, short *uwal, short *dwal, long *swal, long *lwal)
 {
-	long i, x, xnice, ynice, fpalookup, shade;
+	long x, xnice, ynice, shade;
+	intptr_t i;  // SDL port: address (was long)
+	intptr_t fpalookup;  // SDL port: address (was long)
 	long y1ve[4], y2ve[4], u4, d4, dax, z, tsizx, tsizy;
 	char bad;
 
@@ -1667,8 +1702,11 @@ wallscan(long x1, long x2, short *uwal, short *dwal, long *swal, long *lwal)
 
 maskwallscan(long x1, long x2, short *uwal, short *dwal, long *swal, long *lwal)
 {
-	long i, x, startx, xnice, ynice, fpalookup, shade;
-	long y1ve[4], y2ve[4], u4, d4, dax, z, p, tsizx, tsizy;
+	long x, startx, xnice, ynice, shade;
+	intptr_t i;  // SDL port: address (was long)
+	intptr_t fpalookup;  // SDL port: address (was long)
+	long y1ve[4], y2ve[4], u4, d4, dax, z, tsizx, tsizy;
+	intptr_t p;  // SDL port: address (was long)
 	char bad;
 
 	tsizx = tilesizx[globalpicnum];
@@ -1793,7 +1831,10 @@ maskwallscan(long x1, long x2, short *uwal, short *dwal, long *swal, long *lwal)
 
 transmaskvline (long x)
 {
-	long vplc, vinc, p, i, palookupoffs, shade, bufplc;
+	long vplc, vinc, i, shade;
+	intptr_t p;  // SDL port: address (was long)
+	intptr_t bufplc;  // SDL port: address (was long)
+	intptr_t palookupoffs;  // SDL port: address (was long)
 	short y1v, y2v;
 
 	if ((x < 0) || (x >= xdimen)) return;
@@ -1821,7 +1862,8 @@ transmaskvline (long x)
 
 transmaskvline2 (long x)
 {
-	long i, y1, y2, x2;
+	long y1, y2, x2;
+	intptr_t i;  // SDL port: address (was long)
 	short y1ve[2], y2ve[2];
 
 	if ((x < 0) || (x >= xdimen)) return;
@@ -1922,9 +1964,9 @@ loadboard(char *filename, long *daposx, long *daposy, long *daposz,
 
 	initspritelists();
 
-	clearbuf((long)(&show2dsector[0]),(long)((MAXSECTORS+3)>>5),0L);
-	clearbuf((long)(&show2dsprite[0]),(long)((MAXSPRITES+3)>>5),0L);
-	clearbuf((long)(&show2dwall[0]),(long)((MAXWALLS+3)>>5),0L);
+	clearbuf((intptr_t)(&show2dsector[0]),(long)((MAXSECTORS+3)>>5),0L);  // SDL port: intptr_t (was long)
+	clearbuf((intptr_t)(&show2dsprite[0]),(long)((MAXSPRITES+3)>>5),0L);  // SDL port: intptr_t (was long)
+	clearbuf((intptr_t)(&show2dwall[0]),(long)((MAXWALLS+3)>>5),0L);  // SDL port: intptr_t (was long)
 
 	kread(fil,daposx,4);
 	kread(fil,daposy,4);
@@ -2100,13 +2142,13 @@ setgamemode(char davidoption, long daxdim, long daydim)
 	if (screen != NULL)
 	{
 		if (screenalloctype == 0) kkfree((void *)screen);
-		if (screenalloctype == 1) suckcache((long *)screen);
+		if (screenalloctype == 1) suckcache((intptr_t *)screen);  // SDL port: intptr_t (was long)
 		screen = NULL;
 	}
 	screenalloctype = 0;
 	if ((screen = (char *)kkmalloc(i+(j<<1))) == NULL)
 	{
-		 allocache((long *)&screen,i+(j<<1),&permanentlock);
+		 allocache((intptr_t *)&screen,i+(j<<1),&permanentlock);  // SDL port: intptr_t (was long)
 		 screenalloctype = 1;
 	}
 
@@ -2176,7 +2218,7 @@ slowhline (long xr, long yp)
 	asm1 = globalx1*r;
 	asm2 = globaly2*r;
 
-	asm3 = (long)globalpalwritten + ((long)getpalookup((long)mulscale16(r,globvis),globalshade)<<8);
+	asm3 = (intptr_t)globalpalwritten + ((long)getpalookup((long)mulscale16(r,globvis),globalshade)<<8);  // SDL port: intptr_t (was long)
 	if (!(globalorientation&256))
 	{
 		mhline(globalbufplc,globaly1*r+globalxpanning-asm1*(xr-xl),(xr-xl)<<16,0L,
@@ -2220,11 +2262,11 @@ initengine()
 
 	for(i=0;i<MAXPALOOKUPS;i++) palookup[i] = NULL;
 
-	clearbuf((long)(&waloff[0]),(long)MAXTILES,0L);
+	clearbuf((intptr_t)(&waloff[0]),(long)MAXTILES,0L);  // SDL port: intptr_t (was long)
 
-	clearbuf((long)(&show2dsector[0]),(long)((MAXSECTORS+3)>>5),0L);
-	clearbuf((long)(&show2dsprite[0]),(long)((MAXSPRITES+3)>>5),0L);
-	clearbuf((long)(&show2dwall[0]),(long)((MAXWALLS+3)>>5),0L);
+	clearbuf((intptr_t)(&show2dsector[0]),(long)((MAXSECTORS+3)>>5),0L);  // SDL port: intptr_t (was long)
+	clearbuf((intptr_t)(&show2dsprite[0]),(long)((MAXSPRITES+3)>>5),0L);  // SDL port: intptr_t (was long)
+	clearbuf((intptr_t)(&show2dwall[0]),(long)((MAXWALLS+3)>>5),0L);  // SDL port: intptr_t (was long)
 	automapping = 0;
 
 	validmodecnt = 0;
@@ -2313,7 +2355,11 @@ nextpage()
 					}
 					break;
 				case 2:
+#ifdef __WATCOMC__  // SDL port: copy to VGA memory, here the window (sdl/vid.c)
 					copybuf(frameplace,0xa0000,64000>>2);
+#else
+					vid_present((unsigned char *)frameplace,320,200,320);
+#endif
 					break;
 				case 6:
 					if (!activepage) redblueblit(screen,&screen[65536],64000L);
@@ -2400,7 +2446,7 @@ loadtile (short tilenume)
 	artfilplc = tilefileoffs[tilenume]+dasiz;
 }
 
-allocatepermanenttile(short tilenume, long xsiz, long ysiz)
+intptr_t allocatepermanenttile(short tilenume, long xsiz, long ysiz)  // SDL port: returns an address (was implicit int)
 {
 	long i, j, x, y, dasiz;
 
@@ -2475,7 +2521,7 @@ loadpics(char *filename)
 	}
 	while (k != numtilefiles);
 
-	clearbuf((long)(&gotpic[0]),(long)((MAXTILES+31)>>5),0L);
+	clearbuf((intptr_t)(&gotpic[0]),(long)((MAXTILES+31)>>5),0L);  // SDL port: intptr_t (was long)
 
 	//try dpmi_DETERMINEMAXREALALLOC!
 
@@ -2485,7 +2531,7 @@ loadpics(char *filename)
 		cachesize -= 65536L;
 		if (cachesize < 65536) return(-1);
 	}
-	initcache((FP_OFF(pic)+15)&0xfffffff0,(cachesize-((-FP_OFF(pic))&15))&0xfffffff0);
+	initcache((FP_OFF(pic)+15)&~(intptr_t)15,(cachesize-((-FP_OFF(pic))&15))&0xfffffff0);  // SDL port: 64-bit mask (was &0xfffffff0)
 
 	for(i=0;i<MAXTILES;i++)
 	{
@@ -3025,7 +3071,7 @@ drawmaskwall(short damaskwallcnt)
 				if (lx <= rx)
 				{
 					if ((lx == xb1[z]) && (rx == xb2[z])) return;
-					clearbufbyte((long)&dwall[lx],(rx-lx+1)*sizeof(dwall[0]),0L);
+					clearbufbyte((intptr_t)&dwall[lx],(rx-lx+1)*sizeof(dwall[0]),0L);  // SDL port: intptr_t (was long)
 				}
 				break;
 			case 1:
@@ -3196,7 +3242,7 @@ drawsprite (long snum)
 					if (dalx2 <= darx2)
 					{
 						if ((dalx2 == lx) && (darx2 == rx)) return;
-						clearbufbyte((long)&dwall[dalx2],(darx2-dalx2+1)*sizeof(dwall[0]),0L);
+						clearbufbyte((intptr_t)&dwall[dalx2],(darx2-dalx2+1)*sizeof(dwall[0]),0L);  // SDL port: intptr_t (was long)
 					}
 					break;
 				case 1:
@@ -3255,8 +3301,8 @@ drawsprite (long snum)
 			globalzd = (((globalposz-z2)*globalyscale)<<8);
 		}
 
-		qinterpolatedown16((long)&lwall[lx],rx-lx+1,linum,linuminc);
-		clearbuf((long)&swall[lx],rx-lx+1,mulscale19(yp,xdimscale));
+		qinterpolatedown16((intptr_t)&lwall[lx],rx-lx+1,linum,linuminc);  // SDL port: intptr_t (was long)
+		clearbuf((intptr_t)&swall[lx],rx-lx+1,mulscale19(yp,xdimscale));  // SDL port: intptr_t (was long)
 
 		if ((cstat&2) == 0)
 			maskwallscan(lx,rx,uwall,dwall,swall,lwall);
@@ -3481,7 +3527,7 @@ drawsprite (long snum)
 							if (dalx2 <= darx2)
 							{
 								if ((dalx2 == xb1[MAXWALLSB-1]) && (darx2 == xb2[MAXWALLSB-1])) return;
-								clearbufbyte((long)&dwall[dalx2],(darx2-dalx2+1)*sizeof(dwall[0]),0L);
+								clearbufbyte((intptr_t)&dwall[dalx2],(darx2-dalx2+1)*sizeof(dwall[0]),0L);  // SDL port: intptr_t (was long)
 							}
 							break;
 						case 1:
@@ -3711,7 +3757,7 @@ drawsprite (long snum)
 			{
 				yinc = divscale16(ysi[zz]-ysi[z],xsi[zz]-xsi[z]);
 				y = ysi[z] + mulscale16((dax1<<16)-xsi[z],yinc);
-				qinterpolatedown16short((long)(&uwall[dax1]),dax2-dax1,y,yinc);
+				qinterpolatedown16short((intptr_t)(&uwall[dax1]),dax2-dax1,y,yinc);  // SDL port: intptr_t (was long)
 			}
 		}
 
@@ -3726,7 +3772,7 @@ drawsprite (long snum)
 			{
 				yinc = divscale16(ysi[zz]-ysi[z],xsi[zz]-xsi[z]);
 				y = ysi[zz] + mulscale16((dax1<<16)-xsi[zz],yinc);
-				qinterpolatedown16short((long)(&dwall[dax1]),dax2-dax1,y,yinc);
+				qinterpolatedown16short((intptr_t)(&dwall[dax1]),dax2-dax1,y,yinc);  // SDL port: intptr_t (was long)
 			}
 		}
 
@@ -3761,7 +3807,7 @@ drawsprite (long snum)
 					if (dalx2 <= darx2)
 					{
 						if ((dalx2 == lx) && (darx2 == rx)) return;
-						clearbufbyte((long)&dwall[dalx2],(darx2-dalx2+1)*sizeof(dwall[0]),0L);
+						clearbufbyte((intptr_t)&dwall[dalx2],(darx2-dalx2+1)*sizeof(dwall[0]),0L);  // SDL port: intptr_t (was long)
 					}
 					break;
 				case 1:
@@ -3848,7 +3894,7 @@ drawsprite (long snum)
 					if (dalx2 <= darx2)
 					{
 						if ((dalx2 == lx) && (darx2 == rx)) return;
-							clearbufbyte((long)&swall[dalx2],(darx2-dalx2+1)*sizeof(swall[0]),0L);
+							clearbufbyte((intptr_t)&swall[dalx2],(darx2-dalx2+1)*sizeof(swall[0]),0L);  // SDL port: intptr_t (was long)
 					}
 					break;
 				case 1:
@@ -3949,7 +3995,8 @@ drawvox(long dasprx, long daspry, long dasprz, long dasprang,
 	long cosang, sinang, sprcosang, sprsinang, backx, backy, gxinc, gyinc;
 	long daxsiz, daysiz, dazsiz, daxpivot, daypivot, dazpivot;
 	long daxscalerecip, dayscalerecip, cnt, gxstart, gystart, odayscale;
-	long l1, l2, p, pend, slabxoffs, xyvoxoffs, *longptr;
+	long l1, l2, p, pend, xyvoxoffs, *longptr;
+	intptr_t slabxoffs;  // SDL port: address (was long)
 	long lx, rx, nx, ny, zx, zy, x1, y1, z1, x2, y2, z2, yplc, yinc, bufplc;
 	long yoff, xs, ys, xe, ye, xi, yi, cbackx, cbacky, dagxinc, dagyinc;
 	short *shortptr;
@@ -4083,7 +4130,7 @@ drawvox(long dasprx, long daspry, long dasprz, long dasprang,
 
 		for(x=xs;x!=xe;x+=xi)
 		{
-			slabxoffs = (long)&davoxptr[longptr[x]];
+			slabxoffs = (intptr_t)&davoxptr[longptr[x]];  // SDL port: intptr_t (was long)
 			shortptr = (short *)&davoxptr[((x*(daysiz+1))<<1)+xyvoxoffs];
 
 			nx = mulscale16(ggxstart+ggxinc[x],viewingrangerecip)+x1;
@@ -4143,7 +4190,7 @@ drawvox(long dasprx, long daspry, long dasprz, long dasprang,
 					if (z2 > dadmost[lx]) z2 = dadmost[lx];
 					z2 -= z1; if (z2 <= 0) continue;
 
-					drawslab(rx,yplc,z2,yinc,(long)&voxptr[3],ylookup[z1]+lx+frameoffset);
+					drawslab(rx,yplc,z2,yinc,(intptr_t)&voxptr[3],ylookup[z1]+lx+frameoffset);  // SDL port: intptr_t (was long)
 				}
 			}
 		}
@@ -4189,9 +4236,9 @@ ceilspritehline (long x2, long y)
 {
 	long x1, v, bx, by;
 
-	//x = x1 + (x2-x1)t + (y1-y2)u  ³  x = 160v
-	//y = y1 + (y2-y1)t + (x2-x1)u  ³  y = (scrx-160)v
-	//z = z1 = z2                   ³  z = posz + (scry-horiz)v
+	//x = x1 + (x2-x1)t + (y1-y2)u  Â³  x = 160v
+	//y = y1 + (y2-y1)t + (x2-x1)u  Â³  y = (scrx-160)v
+	//z = z1 = z2                   Â³  z = posz + (scry-horiz)v
 
 	x1 = lastx[y]; if (x2 < x1) return;
 
@@ -5595,7 +5642,8 @@ printscreeninterrupt()
 
 drawline256 (long x1, long y1, long x2, long y2, char col)
 {
-	long dx, dy, i, j, p, inc, plc, daend;
+	long dx, dy, i, j, inc, plc, daend;
+	intptr_t p;  // SDL port: address (was long)
 
 	col = palookup[0][col];
 
@@ -6547,7 +6595,11 @@ rotatesprite (long sx, long sy, long z, short a, short picnum, signed char dasha
 dorotatesprite (long sx, long sy, long z, short a, short picnum, signed char dashade, char dapalnum, char dastat, long cx1, long cy1, long cx2, long cy2)
 {
 	long cosang, sinang, v, nextv, dax1, dax2, oy, bx, by, ny1, ny2;
-	long i, x, y, x1, y1, x2, y2, gx1, gy1, p, bufplc, palookupoffs;
+	long x, y, x1, y1, x2, y2, gx1, gy1;
+	intptr_t i;  // SDL port: address (was long)
+	intptr_t p;  // SDL port: address (was long)
+	intptr_t palookupoffs;  // SDL port: address (was long)
+	intptr_t bufplc;  // SDL port: address (was long)
 	long xsiz, ysiz, xoff, yoff, npoints, yplc, yinc, lx, rx, xx, xend;
 	long xv, yv, xv2, yv2, obuffermode, qlinemode, y1ve[4], y2ve[4], u4, d4;
 	char bad;
@@ -6630,12 +6682,12 @@ dorotatesprite (long sx, long sy, long z, short a, short picnum, signed char das
 			if (dax2 > dax1)
 			{
 				yplc = y1 + mulscale16((dax1<<16)+65535-x1,yinc);
-				qinterpolatedown16short((long)(&uplc[dax1]),dax2-dax1,yplc,yinc);
+				qinterpolatedown16short((intptr_t)(&uplc[dax1]),dax2-dax1,yplc,yinc);  // SDL port: intptr_t (was long)
 			}
 			else
 			{
 				yplc = y2 + mulscale16((dax2<<16)+65535-x2,yinc);
-				qinterpolatedown16short((long)(&dplc[dax2]),dax1-dax2,yplc,yinc);
+				qinterpolatedown16short((intptr_t)(&dplc[dax2]),dax1-dax2,yplc,yinc);  // SDL port: intptr_t (was long)
 			}
 		}
 		nextv = v;
@@ -7170,7 +7222,7 @@ drawmapview (long dax, long day, long zoome, short ang)
 	beforedrawrooms = 0;
 	totalarea += (windowx2+1-windowx1)*(windowy2+1-windowy1);
 
-	clearbuf((long)(&gotsector[0]),(long)((numsectors+31)>>5),0L);
+	clearbuf((intptr_t)(&gotsector[0]),(long)((numsectors+31)>>5),0L);  // SDL port: intptr_t (was long)
 
 	cx1 = (windowx1<<12); cy1 = (windowy1<<12);
 	cx2 = ((windowx2+1)<<12)-1; cy2 = ((windowy2+1)<<12)-1;
@@ -7619,7 +7671,8 @@ clippoly (long npoints, long clipstat)
 fillpolygon(long npoints)
 {
 	long z, zz, zzz, x1, y1, x2, y2, miny, maxy, x, y, xinc, cnt;
-	long ox, oy, bx, by, bxinc, byinc, xend, p, r, day1, day2;
+	long ox, oy, bx, by, bxinc, byinc, xend, r, day1, day2;
+	intptr_t p;  // SDL port: address (was long)
 	short *ptr, *ptr2;
 
 	miny = 0x7fffffff; maxy = 0x80000000;
@@ -7718,7 +7771,8 @@ fillpolygon(long npoints)
 
 clearview(long dacol)
 {
-	long i, p, y, x1, x2, dx;
+	long i, y, x1, x2, dx;
+	intptr_t p;  // SDL port: address (was long)
 	char *ptr;
 
 	if (qsetmode != 200) return;
@@ -7782,7 +7836,8 @@ char getpixel(long x, long y)
 	//MUST USE RESTOREFORDRAWROOMS AFTER DRAWING
 static long setviewcnt = 0;
 static long bakvidoption[4];
-static long bakframeplace[4], bakxsiz[4], bakysiz[4];
+static intptr_t bakframeplace[4];  // SDL port: addresses (was long)
+static long bakxsiz[4], bakysiz[4];
 static long bakwindowx1[4], bakwindowy1[4];
 static long bakwindowx2[4], bakwindowy2[4];
 
@@ -7865,7 +7920,8 @@ preparemirror(long dax, long day, long daz, short daang, long dahoriz, short daw
 
 completemirror()
 {
-	long i, dy, p;
+	long i, dy;
+	intptr_t p;  // SDL port: address (was long)
 
 		//Can't reverse with uninitialized data
 	if (inpreparemirror) { inpreparemirror = 0; return; }
@@ -8195,7 +8251,7 @@ wallmost(short *mostbuf, long w, long sectnum, char dastat)
 
 	y = (scale(z1,xdimenscale,iy1)<<4);
 	yinc = ((scale(z2,xdimenscale,iy2)<<4)-y) / (ix2-ix1+1);
-	qinterpolatedown16short((long)&mostbuf[ix1],ix2-ix1+1,y+(globalhoriz<<16),yinc);
+	qinterpolatedown16short((intptr_t)&mostbuf[ix1],ix2-ix1+1,y+(globalhoriz<<16),yinc);  // SDL port: intptr_t (was long)
 
 	if (mostbuf[ix1] < 0) mostbuf[ix1] = 0;
 	if (mostbuf[ix1] > ydimen) mostbuf[ix1] = ydimen;
@@ -8208,9 +8264,11 @@ wallmost(short *mostbuf, long w, long sectnum, char dastat)
 #define BITSOFPRECISION 3  //Don't forget to change this in A.ASM also!
 grouscan (long dax1, long dax2, long sectnum, char dastat)
 {
-	long i, j, k, l, m, n, x, y, dx, dy, wx, wy, x1, y1, x2, y2, daz;
+	long i, k, l, m, n, x, y, dx, dy, wx, wy, x1, y1, x2, y2, daz;
+	intptr_t j;  // SDL port: address (was long)
 	long daslope, dasqr;
-	long dashade, shoffs, shinc, m1, m2, *mptr1, *mptr2, *nptr1, *nptr2;
+	long dashade, shoffs, shinc, m1, m2;
+	intptr_t *mptr1, *mptr2, *nptr1, *nptr2;  // SDL port: point into slopalookup (were long *)
 	walltype *wal;
 	sectortype *sec;
 
@@ -8329,7 +8387,7 @@ grouscan (long dax1, long dax2, long sectnum, char dastat)
 		//Avoid visibility overflow by crossing horizon
 	if (globalzd > 0) m1 += (globalzd>>16); else m1 -= (globalzd>>16);
 	m2 = m1+l;
-	mptr1 = (long *)&slopalookup[y1+(shoffs>>15)]; mptr2 = mptr1+1;
+	mptr1 = (intptr_t *)&slopalookup[y1+(shoffs>>15)]; mptr2 = mptr1+1;  // SDL port: intptr_t (was long)
 
 	for(x=dax1;x<=dax2;x++)
 	{
@@ -8337,8 +8395,8 @@ grouscan (long dax1, long dax2, long sectnum, char dastat)
 						else { y1 = max(umost[x],dplc[x]); y2 = dmost[x]-1; }
 		if (y1 <= y2)
 		{
-			nptr1 = (long *)&slopalookup[y1+(shoffs>>15)];
-			nptr2 = (long *)&slopalookup[y2+(shoffs>>15)];
+			nptr1 = (intptr_t *)&slopalookup[y1+(shoffs>>15)];  // SDL port: intptr_t (was long)
+			nptr2 = (intptr_t *)&slopalookup[y2+(shoffs>>15)];  // SDL port: intptr_t (was long)
 			while (nptr1 <= mptr1)
 			{
 				*mptr1-- = j + (getpalookup((long)mulscale24(krecipasm(m1),globvis),globalshade)<<8);
@@ -8353,7 +8411,7 @@ grouscan (long dax1, long dax2, long sectnum, char dastat)
 			globalx3 = (globalx2>>10);
 			globaly3 = (globaly2>>10);
 			asm3 = mulscale16(y2,globalzd) + (globalzx>>6);
-			slopevlin(ylookup[y2]+x+frameoffset,krecipasm(asm3>>3),(long)nptr2,y2-y1+1,globalx1,globaly1);
+			slopevlin(ylookup[y2]+x+frameoffset,krecipasm(asm3>>3),(intptr_t)nptr2,y2-y1+1,globalx1,globaly1);  // SDL port: intptr_t (was long)
 
 			if ((x&15) == 0) faketimerhandler();
 		}
@@ -8446,7 +8504,7 @@ parascan (long dax1, long dax2, long sectnum, char dastat, long bunch)
 					swplc[j] = mulscale14(sintable[((long)radarang2[j]+512)&2047],n);
 			}
 			else
-				clearbuf((long)(&swplc[xb1[z]]),xb2[z]-xb1[z]+1,mulscale16(xdimscale,viewingrange));
+				clearbuf((intptr_t)(&swplc[xb1[z]]),xb2[z]-xb1[z]+1,mulscale16(xdimscale,viewingrange));  // SDL port: intptr_t (was long)
 		}
 		else if (x >= 0)
 		{
@@ -8686,7 +8744,7 @@ void *engconvalloc32 (unsigned long size)
 
 	 if (r.x.cflag != 0)         //Failed
 		 return ((unsigned long)0);
-	 return ((void *)((r.x.eax&0xffff)<<4));   //Returns full 32-bit offset
+	 return ((void *)(intptr_t)((r.x.eax&0xffff)<<4));   //Returns full 32-bit offset  // SDL port: intptr_t (was long)
 }
 
 installbistereohandlers(void far *stereohan)
@@ -8730,8 +8788,8 @@ installbistereohandlers(void far *stereohan)
 		//Set new real mode handler (must be after setting protected mode)
 	r.x.eax = 0x0201;
 	r.h.bl = 0x70;              //CX:DX == real mode &handler
-	r.x.ecx = ((((long)lowp)>>4)&0xffff);   //D32realseg
-	r.x.edx = (((long)lowp)&0xf);           //D32realoff
+	r.x.ecx = ((((intptr_t)lowp)>>4)&0xffff);   //D32realseg  // SDL port: intptr_t (was long)
+	r.x.edx = (((intptr_t)lowp)&0xf);           //D32realoff  // SDL port: intptr_t (was long)
 	int386(0x31,&r,&r);
 }
 

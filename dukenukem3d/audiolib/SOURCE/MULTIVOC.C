@@ -655,7 +655,7 @@ playbackstatus MV_GetNextVOCBlock
                }
             else
                {
-               voice->BlockLength  = ( ptr - 4 ) - voice->LoopStart;
+               voice->BlockLength  = ( char * )( ptr - 4 ) - voice->LoopStart;  // SDL port: cast (unsigned char * - char *)
                voice->sound        = voice->LoopStart;
                voice->position     = 0;
                voice->length       = min( voice->BlockLength, 0x8000 );
@@ -811,17 +811,18 @@ playbackstatus MV_GetNextVOCBlock
 
       if ( voice->LoopEnd != NULL )
          {
-         if ( blocklength > ( unsigned long )voice->LoopEnd )
+         // SDL port: LoopStart/LoopEnd hold offsets here; casts through uintptr_t
+         if ( blocklength > ( unsigned long )( uintptr_t )voice->LoopEnd )
             {
-            blocklength = ( unsigned long )voice->LoopEnd;
+            blocklength = ( unsigned long )( uintptr_t )voice->LoopEnd;
             }
          else
             {
-            voice->LoopEnd = ( char * )blocklength;
+            voice->LoopEnd = ( char * )( uintptr_t )blocklength;
             }
 
-         voice->LoopStart = voice->sound + ( unsigned long )voice->LoopStart;
-         voice->LoopEnd   = voice->sound + ( unsigned long )voice->LoopEnd;
+         voice->LoopStart = voice->sound + ( unsigned long )( uintptr_t )voice->LoopStart;
+         voice->LoopEnd   = voice->sound + ( unsigned long )( uintptr_t )voice->LoopEnd;
          voice->LoopSize  = voice->LoopEnd - voice->LoopStart;
          }
 
@@ -1025,6 +1026,7 @@ VoiceNode *MV_GetVoice
    if ( voice == &VoiceList )
       {
       MV_SetErrorCode( MV_VoiceNotFound );
+      voice = NULL;  // SDL port: the callers test for NULL; returning &VoiceList made MV_AllocVoice loop forever
       }
 
    return( voice );
@@ -2282,7 +2284,7 @@ int MV_PlayRaw
 int MV_PlayLoopedRaw
    (
    char *ptr,
-   long  length,
+   unsigned long  length,  // SDL port: was long, MULTIVOC.H has unsigned long
    char *loopstart,
    char *loopend,
    unsigned rate,
@@ -2686,8 +2688,8 @@ int MV_PlayLoopedVOC
    voice->prev        = NULL;
    voice->priority    = priority;
    voice->callbackval = callbackval;
-   voice->LoopStart   = ( char * )loopstart;
-   voice->LoopEnd     = ( char * )loopend;
+   voice->LoopStart   = ( char * )( intptr_t )loopstart;  // SDL port: offsets, cast through intptr_t
+   voice->LoopEnd     = ( char * )( intptr_t )loopend;
    voice->LoopSize    = loopend - loopstart + 1;
 
    if ( loopstart < 0 )
@@ -3197,9 +3199,9 @@ int MV_Init
    MV_ReverbDelay = MV_BufferSize * 3;
 
    // Make sure we don't cross a physical page
-   if ( ( ( unsigned long )ptr & 0xffff ) + TotalBufferSize > 0x10000 )
+   if ( ( ( unsigned long )( uintptr_t )ptr & 0xffff ) + TotalBufferSize > 0x10000 )
       {
-      ptr = ( char * )( ( ( unsigned long )ptr & 0xff0000 ) + 0x10000 );
+      ptr = ( char * )( ( ( uintptr_t )ptr & ~( uintptr_t )0xffff ) + 0x10000 );  // SDL port: 64-bit pointer (was ( unsigned long )ptr & 0xff0000)
       }
 
    MV_MixBuffer[ MV_NumberOfBuffers ] = ptr;

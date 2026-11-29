@@ -96,12 +96,17 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 
 #define NUM_SOUNDS 450
 
+#ifdef __WATCOMC__  // SDL port: C version below
 #pragma aux sgn =\
         "add ebx, ebx",\
         "sbb eax, eax",\
         "cmp eax, ebx",\
         "adc eax, 0",\
         parm [ebx]\
+
+#else
+static inline long sgn(long b) { return (b > 0) - (b < 0); }
+#endif
 
 #define    ALT_IS_PRESSED ( KB_KeyPressed( sc_RightAlt ) || KB_KeyPressed( sc_LeftAlt ) )
 #define    SHIFTS_IS_PRESSED ( KB_KeyPressed( sc_RightShift ) || KB_KeyPressed( sc_LeftShift ) )
@@ -404,6 +409,16 @@ extern char playerreadyflag[MAXPLAYERS],playerquitflag[MAXPLAYERS];
 extern char sounds[NUM_SOUNDS][14];
 
 extern long script[MAXSCRIPTSIZE],*scriptptr,*insptr,*labelcode,labelcnt;
+
+// SDL port: the compiled CON script stores addresses of script[] entries in
+// 32-bit longs (jump targets, label values, actor actions/moves/ai, and
+// hittype[].temp_data). With 64-bit pointers they are stored as byte offsets
+// from script[0] plus SCRIPT_BIAS instead; SCRIPTENC/SCRIPTDEC replace the
+// (long) / (long *) casts. Offsets keep the byte arithmetic of the original
+// code (e.g. *(long *)(t+8)) valid, and SCRIPT_BIAS keeps them non-zero.
+#define SCRIPT_BIAS 0x100000
+#define SCRIPTENC(p) ((long)((char *)(p) - (char *)&script[0]) + SCRIPT_BIAS)
+#define SCRIPTDEC(v) ((long *)((char *)&script[0] + (intptr_t)((long)(v) - SCRIPT_BIAS)))  // SDL port: intptr_t (was long)
 extern char *label,*textptr,error,warning,killit_flag;
 extern long *actorscrptr[MAXTILES],*parsing_actor;
 extern char actortype[MAXTILES];
@@ -457,7 +472,7 @@ extern long movefifoplc, vel,svel,angvel,horiz;
 
 extern short mirrorwall[64], mirrorsector[64], mirrorcnt;
 
-extern void TestCallBack(unsigned long);
+extern void TestCallBack(long);  // SDL port: was (unsigned long), FUNCT.H and SOUNDS.C have (long)
 
 #define NUMKEYS 19
 
@@ -544,3 +559,6 @@ extern long stereomode, stereowidth, stereopixelwidth;
 
 extern long myaimmode, myaimstat, omyaimstat;
 
+#ifndef __WATCOMC__  // SDL port: prototypes of the game functions
+#include "protos_game.h"
+#endif

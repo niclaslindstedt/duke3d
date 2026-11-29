@@ -1,6 +1,7 @@
 // "Build Engine & Tools" Copyright (c) 1993-1997 Ken Silverman
 // Ken Silverman's official web site: "http://www.advsys.net/ken"
 // See the included license file "BUILDLIC.TXT" for license info.
+// This file has been modified from Ken Silverman's original release
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,6 +65,7 @@ static gcomtype *gcom;
 
 static union REGS regs;
 
+#ifdef __WATCOMC__  // SDL port: the COMMIT/network driver is a DOS program; not supported
 #pragma aux longcall =\
 	"call eax",\
 	parm [eax]\
@@ -75,6 +77,11 @@ callcommit()
 	else
 		int386(gcom->intnum,&regs,&regs);
 }
+#else
+callcommit()
+{
+}
+#endif
 
 initmultiplayers(char damultioption, char dacomrateoption, char dapriority)
 {
@@ -376,7 +383,7 @@ short getpacket (short *other, char *bufptr)
 				{
 								 //GOOD! Take second half of double packet
 #if (PRINTERRORS)
-					printf("\n%ld-%ld .û ",gcom->buffer[0],(gcom->buffer[0]+1)&255);
+					printf("\n%ld-%ld .Ã» ",gcom->buffer[0],(gcom->buffer[0]+1)&255);
 #endif
 					messleng = ((long)gcom->buffer[3]) + (((long)gcom->buffer[4])<<8);
 					lastpacketleng = gcom->numbytes-7-messleng;
@@ -396,7 +403,7 @@ short getpacket (short *other, char *bufptr)
 	if ((gcom->buffer[1]&128) == 0)           //Single packet
 	{
 #if (PRINTERRORS)
-		printf("\n%ld û  ",gcom->buffer[0]);
+		printf("\n%ld Ã»  ",gcom->buffer[0]);
 #endif
 
 		messleng = gcom->numbytes-5;
@@ -409,7 +416,7 @@ short getpacket (short *other, char *bufptr)
 
 														 //Double packet
 #if (PRINTERRORS)
-	printf("\n%ld-%ld ûû ",gcom->buffer[0],(gcom->buffer[0]+1)&255);
+	printf("\n%ld-%ld Ã»Ã» ",gcom->buffer[0],(gcom->buffer[0]+1)&255);
 #endif
 
 	messleng = ((long)gcom->buffer[3]) + (((long)gcom->buffer[4])<<8);
