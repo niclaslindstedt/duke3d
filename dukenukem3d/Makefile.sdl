@@ -1,0 +1,126 @@
+# SDL port: build file for Duke Nukem 3D on macOS and Linux (SDL2).
+#
+#   make -f Makefile.sdl                 build build-<os>/duke3d
+#   make -f Makefile.sdl install INSTALLDIR=..   also copy it to INSTALLDIR
+#
+# The original sources are compiled with sdl/compat.h force-included
+# (32-bit long, DOS runtime stand-ins) and the Watcom defaults that the code
+# relies on: unsigned char, wrapping signed arithmetic.
+
+UNAME   := $(shell uname -s)
+ifeq ($(UNAME),Darwin)
+  OS := darwin
+else
+  OS := linux
+endif
+
+CC        ?= cc
+PKGCONFIG ?= pkg-config
+B         := build-$(OS)
+INSTALLDIR ?=
+
+SDL_CFLAGS := $(shell $(PKGCONFIG) --cflags sdl2)
+SDL_LIBS   := $(shell $(PKGCONFIG) --libs sdl2)
+
+OPT      ?= -O2 -g
+CSTD     := -x c -std=gnu89
+WATCOM   := -funsigned-char -fwrapv -fno-strict-aliasing -fcommon -ffp-contract=off
+# Diagnostics that matter for the 64-bit port stay on; the 1996 code's
+# implicit declarations and K&R style are accepted as Watcom did.
+WARN_ORIG := $(if $(findstring clang,$(shell $(CC) --version 2>/dev/null)),-Wno-everything,-w) -Wpointer-to-int-cast -Wint-to-pointer-cast
+ifneq ($(findstring clang,$(shell $(CC) --version 2>/dev/null)),)
+  WARN_ORIG += -Wno-error=int-conversion -Wno-error=incompatible-pointer-types \
+               -Wno-error=implicit-function-declaration -Wno-error=implicit-int \
+               -Wno-error=return-type -Wno-error=incompatible-function-pointer-types
+else
+  WARN_ORIG += -Wno-error=int-conversion -Wno-error=incompatible-pointer-types \
+               -Wno-error=implicit-function-declaration -Wno-error=implicit-int
+endif
+WARN_NEW := -Wall -Wno-unused-function
+
+COMPAT := -include sdl/compat.h -Isdl -Isdl/include
+
+ENGINE_SRCS := SRC/ENGINE.C SRC/CACHE1D.C SRC/MMULTI.C
+GAME_SRCS   := $(addprefix source/,GAME.C ACTORS.C GAMEDEF.C GLOBAL.C MENUES.C PLAYER.C \
+                 PREMAP.C SECTOR.C SOUNDS.C RTS.C CONFIG.C ANIMLIB.C)
+AUDIO_SRCS  := $(addprefix audiolib/SOURCE/,FX_MAN.C MULTIVOC.C LL_MAN.C PITCH.C \
+                 MUSIC.C MIDI.C AL_MIDI.C GMTIMBRE.C)
+# new code: with the original headers (compat.h) ...
+PORT_ORIG_SRCS := sdl/mact.c sdl/scriplib.c sdl/agent.c sdl/setup.c sdl/blaster_sdl.c sdl/mv_mix_c.c
+# ... and without
+PORT_SRCS   := sdl/a_c.c sdl/dos.c sdl/vid.c sdl/sys_sdl.c sdl/input_sdl.c sdl/audio_sdl.c sdl/opl.c sdl/nuked/opl3.c
+
+ENGINE_OBJS := $(patsubst %.C,$(B)/%.o,$(ENGINE_SRCS))
+GAME_OBJS   := $(patsubst %.C,$(B)/%.o,$(GAME_SRCS))
+AUDIO_OBJS  := $(patsubst %.C,$(B)/%.o,$(AUDIO_SRCS))
+PORTO_OBJS  := $(patsubst %.c,$(B)/%.o,$(PORT_ORIG_SRCS))
+PORT_OBJS   := $(patsubst %.c,$(B)/%.o,$(PORT_SRCS))
+OBJS := $(ENGINE_OBJS) $(GAME_OBJS) $(AUDIO_OBJS) $(PORTO_OBJS) $(PORT_OBJS)
+
+# The original #includes are lowercase ("duke3d.h") and the files uppercase
+# (DUKE3D.H): case-insensitive on DOS and macOS, not on Linux. Each part gets a
+# directory of lowercase symlinks.
+INC_ENGINE := $(B)/inc/engine
+INC_GAME   := $(B)/inc/game
+INC_AUDIO  := $(B)/inc/audio
+STAMP      := $(B)/inc/.stamp
+
+all: $(B)/duke3d
+
+$(STAMP):
+	@mkdir -p $(INC_ENGINE) $(INC_GAME) $(INC_AUDIO)
+	@for d in SRC:$(INC_ENGINE) source:$(INC_GAME) audiolib/SOURCE:$(INC_AUDIO); do \
+		src=$${d%%:*}; dst=$${d#*:}; \
+		for h in $$src/*.H; do \
+			l=$$(basename "$$h" | tr 'A-Z' 'a-z'); \
+			ln -sf "$(CURDIR)/$$h" "$$dst/$$l"; \
+		done; \
+	done
+	@touch $@
+
+$(B)/SRC/%.o: SRC/%.C $(STAMP) sdl/compat.h
+	@mkdir -p $(dir $@)
+	@echo "  CC  $<"
+	@$(CC) $(CSTD) $(OPT) $(WATCOM) $(WARN_ORIG) -DSDLPORT_FILE_$(basename $(notdir $<)) $(COMPAT) -I$(INC_ENGINE) $(SDL_CFLAGS) -c $< -o $@
+
+# AL_MIDI.C's port I/O goes to the emulated FM chip (sdl/opl.c)
+$(B)/audiolib/SOURCE/AL_MIDI.o: XDEFS := -DSDLPORT_OPL_PORTS
+
+# GAME.C's "void main(int argc,char **argv)" is called by sdl/sys_sdl.c
+$(B)/source/GAME.o: XDEFS := -Dmain=dukemain
+
+$(B)/source/%.o: source/%.C $(STAMP) sdl/compat.h
+	@mkdir -p $(dir $@)
+	@echo "  CC  $<"
+	@$(CC) $(CSTD) $(OPT) $(WATCOM) $(WARN_ORIG) -DSDLPORT_FILE_$(basename $(notdir $<)) $(XDEFS) $(COMPAT) -I$(INC_GAME) -c $< -o $@
+
+$(B)/audiolib/SOURCE/%.o: audiolib/SOURCE/%.C $(STAMP) sdl/compat.h
+	@mkdir -p $(dir $@)
+	@echo "  CC  $<"
+	@$(CC) $(CSTD) $(OPT) $(WATCOM) $(WARN_ORIG) -DSDLPORT_FILE_$(basename $(notdir $<)) $(XDEFS) $(COMPAT) -I$(INC_AUDIO) -c $< -o $@
+
+# new files that include the original game / audio headers
+$(B)/sdl/blaster_sdl.o $(B)/sdl/mv_mix_c.o: INC_PART := $(INC_AUDIO)
+$(B)/sdl/mact.o $(B)/sdl/scriplib.o $(B)/sdl/agent.o $(B)/sdl/setup.o: INC_PART := $(INC_GAME)
+$(PORTO_OBJS): $(B)/sdl/%.o: sdl/%.c $(STAMP) sdl/compat.h
+	@mkdir -p $(dir $@)
+	@echo "  CC  $<"
+	@$(CC) $(CSTD) $(OPT) $(WATCOM) $(WARN_ORIG) -DSDLPORT_FILE_$(basename $(notdir $<)) $(COMPAT) -I$(INC_PART) $(SDL_CFLAGS) -c $< -o $@
+
+$(PORT_OBJS): $(B)/sdl/%.o: sdl/%.c
+	@mkdir -p $(dir $@)
+	@echo "  CC  $<"
+	@$(CC) -std=gnu99 $(OPT) $(WATCOM) $(WARN_NEW) -Isdl $(SDL_CFLAGS) -c $< -o $@
+
+$(B)/duke3d: $(OBJS)
+	@echo "  LD  $@"
+	@$(CC) $(OPT) -o $@ $(OBJS) $(SDL_LIBS) -lm
+
+install: $(B)/duke3d
+	@# a new file, not an overwrite: macOS kills a signed binary that changed in place
+	@if [ -n "$(INSTALLDIR)" ]; then rm -f "$(INSTALLDIR)/duke3d"; cp -p $(B)/duke3d "$(INSTALLDIR)/duke3d"; echo "  CP  $(INSTALLDIR)/duke3d"; fi
+
+clean:
+	rm -rf $(B)
+
+.PHONY: all install clean
