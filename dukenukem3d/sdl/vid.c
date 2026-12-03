@@ -31,6 +31,21 @@ static unsigned char *frame;             /* last presented frame */
 static unsigned char framepal[256 * 3];
 static int framew, frameh;
 static unsigned int framecount;
+static Uint32 lastpresent;
+
+extern void agent_frame(void);
+
+/* the game waits for a key without drawing (e.g. GAME.C:showtwoscreens): agent
+   commands still run, from the event loop, when no frame came for 50 ms */
+void vid_idle(void)
+{
+	static int inidle;
+	if (inidle || SDL_GetTicks() - lastpresent < 50) return;
+	inidle = 1;
+	agent_frame();
+	inidle = 0;
+	lastpresent = SDL_GetTicks();
+}
 
 static const int modes[][2] = {
 	{ 320, 200 }, { 320, 240 }, { 320, 400 }, { 360, 200 }, { 640, 350 }, { 640, 400 },
@@ -152,8 +167,6 @@ static void show(void)
 	SDL_RenderPresent(ren);
 }
 
-extern void agent_frame(void);
-
 void vid_present(unsigned char *buf, int x, int y, int pitch)
 {
 	int j;
@@ -162,6 +175,7 @@ void vid_present(unsigned char *buf, int x, int y, int pitch)
 	for (j = 0; j < y; j++) memcpy(frame + (size_t)j * x, buf + (size_t)j * pitch, (size_t)x);
 	memcpy(framepal, palrgb, sizeof(framepal));
 	framecount++;
+	lastpresent = SDL_GetTicks();
 	show();
 	sys_pumpevents();
 	agent_frame();

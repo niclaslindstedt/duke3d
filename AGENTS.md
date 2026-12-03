@@ -213,7 +213,8 @@ JSON fields:
 ### Agent commands (dukenukem3d/sdl/agent.c; not in vanilla Duke Nukem 3D)
 
 Duke has no console. Commands come from `-agentexec=<file>` (one or more per line, `;`-separated,
-`#` comments) and `-agent="<cmds>"`, and run in order between frames:
+`#` comments) and `-agent="<cmds>"`, and run in order between frames, and also from the event
+loop while the game waits for a key without drawing (e.g. the shareware's ordering screens):
 
 | Command | Effect |
 |---|---|

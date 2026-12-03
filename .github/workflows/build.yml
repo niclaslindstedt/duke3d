@@ -89,11 +89,12 @@ jobs:
           python3 tools/agentshot.py --shareware --map E1L2 --weapon shotgun --width 640 --height 480 --out out/e1l2
           python3 tools/agentshot.py --shareware --map E1L1 --weapon chaingun --cmd "key Up 120" --cmd "key LCtrl 60" --out out/play
 
-      - name: Quit through the menu (Esc, Quit, Y)
+      - name: Quit through the menu (Esc, Quit, Y, then the two ordering screens)
         run: |
           cd data-shareware
           SDL_AUDIODRIVER=dummy timeout 60 ../duke3d-shareware -hidden -setupfile agent/duke3d-agent.cfg /v1 /l1 /s2 \
-            -agent="wait_ready;key Escape 4;wait_tics 30;key Up 4;wait_tics 20;key Enter 4;wait_tics 30;key Y 4;wait_tics 600;quit"
+            -agent="wait_ready;key Escape 4;wait_tics 30;key Up 4;wait_tics 20;key Enter 4;wait_tics 30;key Y 4;wait_ms 2500;capture ../out/order1.png;key Space 4;wait_ms 2500;capture ../out/order2.png;key Space 4;wait_ms 5000;quit"
+          test -s ../out/order2.png
 
       - name: Backtrace on failure
         if: failure()

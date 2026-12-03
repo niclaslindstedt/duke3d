@@ -3,7 +3,8 @@
  * or renderer behavior). Duke Nukem 3D has no console, so the commands come
  * from a script: -agentexec=<file> (one or more commands per line, separated
  * by ';', '#' comments) and/or -agent="<cmds>". They run in order, between
- * frames (sdl/vid.c calls agent_frame() after each presented frame):
+ * frames (sdl/vid.c calls agent_frame() after each presented frame, and from
+ * the event loop when the game waits without drawing for 50 ms):
  *
  *   wait_ready              wait until a level is being played (no menu)
  *   wait <frames>           wait for N rendered frames
@@ -342,6 +343,7 @@ static int run(char *c)
 			if (name[0] && !name[1]) KB_Addch((char)tolower((unsigned char)name[0]));
 			if (k == sc_Return) KB_Addch(13);
 			if (k == sc_Escape) KB_Addch(27);
+			if (k == sc_Space) KB_Addch(' ');
 			keyheld = k; keyframes = frames; keyuntil = totalclock + frames;
 		}
 		return 1;

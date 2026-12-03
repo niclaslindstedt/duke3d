@@ -284,6 +284,7 @@ void sys_pumpevents(void)
 		}
 	}
 	vid_refresh();
+	vid_idle();
 }
 
 /* called from code that might loop for a while without drawing */

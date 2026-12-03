@@ -14,6 +14,7 @@ void vid_togglefullscreen(void);
 void vid_grabmouse(int on);
 void vid_shutdown(void);
 void vid_refresh(void);                     /* show a changed palette */
+void vid_idle(void);                        /* run agent commands while no frames are drawn */
 
 /* the last presented frame, for tools/agentshot.py */
 int  vid_lastframe(const unsigned char **pixels, int *w, int *h, const unsigned char **rgbpal);
