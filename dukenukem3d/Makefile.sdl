@@ -2,6 +2,8 @@
 #
 #   make -f Makefile.sdl                 build build-<os>/duke3d
 #   make -f Makefile.sdl install INSTALLDIR=..   also copy it to INSTALLDIR
+#   make -f Makefile.sdl VARIANT=shareware ...   the shareware game (VOLUMEONE, episode 1):
+#                                        build-<os>-shareware/duke3d-shareware, data in data-shareware/
 #
 # The original sources are compiled with sdl/compat.h force-included
 # (32-bit long, DOS runtime stand-ins) and the Watcom defaults that the code
@@ -16,7 +18,16 @@ endif
 
 CC        ?= cc
 PKGCONFIG ?= pkg-config
-B         := build-$(OS)
+VARIANT   ?=
+ifeq ($(VARIANT),shareware)
+  B     := build-$(OS)-shareware
+  EXE   := duke3d-shareware
+  VDEFS := -DVOLUMEONE -DSDLPORT_DATADIR=\"data-shareware\"
+else
+  B     := build-$(OS)
+  EXE   := duke3d
+  VDEFS :=
+endif
 INSTALLDIR ?=
 
 SDL_CFLAGS := $(shell $(PKGCONFIG) --cflags sdl2)
@@ -38,7 +49,7 @@ else
 endif
 WARN_NEW := -Wall -Wno-unused-function
 
-COMPAT := -include sdl/compat.h -Isdl -Isdl/include
+COMPAT := $(VDEFS) -include sdl/compat.h -Isdl -Isdl/include
 
 ENGINE_SRCS := SRC/ENGINE.C SRC/CACHE1D.C SRC/MMULTI.C
 GAME_SRCS   := $(addprefix source/,GAME.C ACTORS.C GAMEDEF.C GLOBAL.C MENUES.C PLAYER.C \
@@ -65,7 +76,7 @@ INC_GAME   := $(B)/inc/game
 INC_AUDIO  := $(B)/inc/audio
 STAMP      := $(B)/inc/.stamp
 
-all: $(B)/duke3d
+all: $(B)/$(EXE)
 
 $(STAMP):
 	@mkdir -p $(INC_ENGINE) $(INC_GAME) $(INC_AUDIO)
@@ -110,15 +121,15 @@ $(PORTO_OBJS): $(B)/sdl/%.o: sdl/%.c $(STAMP) sdl/compat.h
 $(PORT_OBJS): $(B)/sdl/%.o: sdl/%.c
 	@mkdir -p $(dir $@)
 	@echo "  CC  $<"
-	@$(CC) -std=gnu99 $(OPT) $(WATCOM) $(WARN_NEW) -Isdl $(SDL_CFLAGS) -c $< -o $@
+	@$(CC) -std=gnu99 $(OPT) $(WATCOM) $(WARN_NEW) $(VDEFS) -Isdl $(SDL_CFLAGS) -c $< -o $@
 
-$(B)/duke3d: $(OBJS)
+$(B)/$(EXE): $(OBJS)
 	@echo "  LD  $@"
 	@$(CC) $(OPT) -o $@ $(OBJS) $(SDL_LIBS) -lm
 
-install: $(B)/duke3d
+install: $(B)/$(EXE)
 	@# a new file, not an overwrite: macOS kills a signed binary that changed in place
-	@if [ -n "$(INSTALLDIR)" ]; then rm -f "$(INSTALLDIR)/duke3d"; cp -p $(B)/duke3d "$(INSTALLDIR)/duke3d"; echo "  CP  $(INSTALLDIR)/duke3d"; fi
+	@if [ -n "$(INSTALLDIR)" ]; then rm -f "$(INSTALLDIR)/$(EXE)"; cp -p $(B)/$(EXE) "$(INSTALLDIR)/$(EXE)"; echo "  CP  $(INSTALLDIR)/$(EXE)"; fi
 
 clean:
 	rm -rf $(B)

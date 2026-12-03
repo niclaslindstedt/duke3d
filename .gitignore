@@ -1,6 +1,7 @@
 # Game data: copyrighted 3D Realms assets. NEVER commit any of it.
 # Use `make data` to copy it from your own Duke Nukem 3D install or CD image.
 /data/
+/data-shareware/
 *.GRP
 *.grp
 *.RTS
@@ -27,6 +28,7 @@
 # Build output
 build-*/
 /duke3d
+/duke3d-shareware
 *.log
 
 .DS_Store

@@ -1,7 +1,8 @@
 #!/bin/sh
 # getdata.sh GAMEDIR DATADIR -- copy the game data of your own Duke Nukem 3D into DATADIR (`make data`).
 # GAMEDIR can be an installed game (a directory with DUKE3D.GRP), a CD image (.iso, or .bin/.cue
-# with 2352-byte sectors), a .zip with such an image, or a directory containing one of them.
+# with 2352-byte sectors), a .zip with such an image or with the game files, the shareware's
+# 3dduke13.zip / DN3DSW13.SHR (a self-extracting zip), or a directory containing one of them.
 # Copies DUKE3D.GRP, DUKE.RTS and the demos, with lowercase names.
 set -e
 src=$1
@@ -15,7 +16,7 @@ if command -v bsdtar >/dev/null 2>&1; then bsdtar=bsdtar
 elif tar --version 2>/dev/null | grep -q bsdtar; then bsdtar=tar
 else bsdtar=; fi
 
-cleanup() { rm -f "$tmp.iso" "$tmp.bin"; }
+cleanup() { rm -f "$tmp.iso" "$tmp.bin" "$tmp.shr"; }
 trap cleanup EXIT
 
 findfirst() { find "$1" -maxdepth "$2" -iname "$3" -type f 2>/dev/null | sort | head -1; }
@@ -34,26 +35,51 @@ bin_to_iso() {
 }
 
 image=
+zip=
+done_zip=
 if [ -f "$src" ]; then
 	case "$src" in
 		*.[iI][sS][oO]) image="$src" ;;
 		*.[bB][iI][nN]|*.[cC][uU][eE]) bin_to_iso "$src" ;;
-		*.[zZ][iI][pP]) zip="$src" ;;
-		*) echo "$src: not an .iso, .bin, .cue or .zip"; exit 1 ;;
+		*.[zZ][iI][pP]|*.[sS][hH][rR]) zip="$src" ;;
+		*) echo "$src: not an .iso, .bin, .cue, .zip or .shr"; exit 1 ;;
 	esac
 elif [ -z "$(findfirst "$src" 3 duke3d.grp)" ]; then
 	# CD images in the directory; with several, prefer the Atomic Edition (1.4/1.5, the
 	# version of the source), else the first .iso, .cue, .bin, .zip
-	cands=$(find "$src" -maxdepth 1 -type f \( -iname '*.iso' -o -iname '*.cue' -o -iname '*.zip' \) 2>/dev/null | sort)
+	cands=$(find "$src" -maxdepth 1 -type f \( -iname '*.iso' -o -iname '*.cue' -o -iname '*.zip' -o -iname '*.shr' \) 2>/dev/null | sort)
 	[ -n "$cands" ] || cands=$(find "$src" -maxdepth 1 -type f -iname '*.bin' 2>/dev/null | sort)
 	pick=$(echo "$cands" | grep -i atomic | head -1)
 	[ -n "$pick" ] || pick=$(echo "$cands" | head -1)
 	case "$pick" in
 		"") ;;
 		*.[iI][sS][oO]) image="$pick" ;;
-		*.[zZ][iI][pP]) zip="$pick" ;;
+		*.[zZ][iI][pP]|*.[sS][hH][rR]) zip="$pick" ;;
 		*) bin_to_iso "$pick" ;;
 	esac
+fi
+
+# a zip (or self-extracting zip) with an installer archive inside: use that one
+if [ -n "$zip" ]; then
+	m=$(unzip -Z1 "$zip" 2>/dev/null | grep -i '\.shr$' | head -1)
+	if [ -n "$m" ] && ! unzip -Z1 "$zip" 2>/dev/null | grep -qi '\(^\|/\)duke3d\.grp$'; then
+		echo "unpacking $zip:$m"; unzip -p "$zip" "$m" > "$tmp.shr"; zip="$tmp.shr"
+	fi
+fi
+
+# a zip with the game files: take them from there
+if [ -n "$zip" ] && unzip -Z1 "$zip" 2>/dev/null | grep -qi '\(^\|/\)duke3d\.grp$'; then
+	list=$(unzip -Z1 "$zip" 2>/dev/null)
+	for f in $files; do
+		m=$(echo "$list" | grep -i "\(^\|/\)$f\$" | head -1)
+		[ -n "$m" ] || continue
+		n=$(echo $f | tr 'A-Z' 'a-z')
+		echo "extract $m -> $out/$n"
+		unzip -p "$zip" "$m" > "$out/$n" 2>/dev/null || [ -s "$out/$n" ]
+	done
+	zip=
+	image=
+	done_zip=1
 fi
 
 if [ -n "$zip" ]; then
@@ -80,7 +106,7 @@ if [ -n "$image" ]; then
 		echo "extract $m -> $out/$n"
 		$bsdtar -xOf "$image" "$m" > "$out/$n"
 	done
-else
+elif [ -z "$done_zip" ]; then
 	for f in $files; do
 		p=$(findfirst "$src" 3 "$f")
 		[ -n "$p" ] || continue
@@ -94,6 +120,6 @@ size=$(wc -c < "$out/duke3d.grp" | tr -d ' ')
 case $size in
 	44356548) echo "DUKE3D.GRP: Atomic Edition (1.4/1.5)" ;;
 	26524524) echo "DUKE3D.GRP: registered 1.3D" ;;
-	11035779) echo "DUKE3D.GRP: shareware 1.3D (the build is for the registered game)" ;;
+	11035779) echo "DUKE3D.GRP: shareware 1.3D (episode 1; for ./duke3d-shareware, make shareware)" ;;
 	*) echo "DUKE3D.GRP: $size bytes (unknown version)" ;;
 esac

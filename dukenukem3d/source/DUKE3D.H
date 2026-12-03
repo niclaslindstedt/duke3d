@@ -38,8 +38,10 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include "function.h"
 #include "build.h"
 
+#ifndef VOLUMEONE  // SDL port: Makefile.sdl defines VOLUMEONE for the shareware build (VARIANT=shareware)
 #define VOLUMEALL
 #define PLUTOPAK
+#endif
 // #define VOLUMEONE
 // #define ONELEVELDEMO
 

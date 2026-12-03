@@ -34,6 +34,11 @@ GAMEDIR can be an installed game, a CD image (.iso or .bin/.cue) or a .zip of on
 Edition (1.4/1.5, episodes 1-4) matches the source; the registered 1.3D CD works for episodes 1-3.
 `make data` also puts the CON scripts of the 1.5 source release next to the GRP.
 
+The shareware v1.3D (3D Realms' `3dduke13.zip`, episode 1) has its own build of the source:
+
+    make shareware data-shareware          # ./duke3d-shareware, data from ~/Games/duke3d-shareware (SWDIR=...)
+    make run-shareware
+
 ## Build and run
 
     make             # build ./duke3d

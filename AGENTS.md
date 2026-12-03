@@ -25,14 +25,17 @@ duke3d/
   run.sh             starts ./duke3d (builds first if missing); extra args are passed through
   tools/agentshot.py automation: start a level, place the player, screenshot, fps/state JSON
   tools/getdata.sh, tools/bin2iso.py   `make data`: game data from an install, CD image or zip
-  .github/workflows/build.yml  CI: compile on Linux (gcc, clang, x86_64 + aarch64) and macOS; no game data
+  .github/workflows/build.yml  CI: compile on Linux (gcc, clang, x86_64 + aarch64) and macOS, and run the
+                     shareware game (downloaded at run time) with tools/agentshot.py
   duke3d             built executable (engine, game, sound in one binary)
+  duke3d-shareware   the shareware build (`make shareware`: VOLUMEONE), with data-shareware/
   data/              game data: local only, git-ignored, NEVER commit or publish
     duke3d.grp       the game's group file (art, maps, sounds, music, CONs)
     duke.rts         Remote Ridicule sounds; demo*.dmo (not playable by this version, see Game data)
     game.con, defs.con, user.con   copied from dukenukem3d/testdata/ (the 1.5 CON scripts, GPL)
     DUKE3D.CFG       written on first start with SETUP.EXE's defaults; your settings
     agent/           scratch scripts, the agent's own setup file, captures of tools/agentshot.py
+  data-shareware/    the same for the shareware (`make data-shareware`): local only, git-ignored
   dukenukem3d/       3D Realms' GPL release (https://github.com/videogamepreservation/dukenukem3d,
                      commit ef60915) + SDL2 port; see "Deviations" for what changed
     source/          the game (GAME.C main loop, ACTORS.C, PLAYER.C, SECTOR.C, GAMEDEF.C CON compiler
@@ -79,6 +82,16 @@ On this machine `~/Games/duke3d` holds:
 - `Duke_Nukem_3D_Complete_Version_3D_Realms_1996.iso`: the registered 1.3D CD (DUKE3D.GRP of
   26,524,524 bytes in `DN3DINST/`), episodes 1-3. `make data GAMEDIR=~/Games/duke3d/Duke_Nukem_3D_Complete_Version_3D_Realms_1996.iso`.
 
+The shareware (`make shareware data-shareware`, `make run-shareware`): 3D Realms' v1.3D
+shareware, `3dduke13.zip` (April 1996; its `DN3DSW13.SHR` is a self-extracting zip with the game),
+DUKE3D.GRP of 11,035,779 bytes, episode 1. It is freely distributable, but like all game data it
+is never committed: on this machine it is `~/Games/duke3d-shareware/3dduke13.zip` (the default
+SWDIR; from https://archive.org/details/3dduke13SW), and CI downloads it at run time. The source
+builds the shareware game with `VOLUMEONE` (`DUKE3D.H`; `Makefile.sdl VARIANT=shareware`, objects
+in `build-<os>-shareware/`): only episode 1, "UNREGISTERED SHAREWARE" and help/ordering screens,
+`BYTEVERSION` 27, `-map` refused. It is the 1.5 source compiled as shareware with the 1.5 CON
+scripts, not the 1996 shareware executable.
+
 Versions:
 - The CON scripts are always the 1.5 ones of the source release (the game reads files in its
   directory before the GRP, `CACHE1D.C:kopen4load`), as the 1.5 patch installed them. The Atomic
@@ -86,8 +99,9 @@ Versions:
   compile the 1.3D scripts inside a 1.3D GRP (`gamestartup` takes more parameters since 1.4).
 - With 1.3D data the Atomic additions (episode 4, the new enemies' art and sounds, the "Atomic"
   title logo) are missing: the game shows / plays nothing where it uses them.
-- Demos: the released source has `BYTEVERSION` 116 (`DUKE3D.H`), the Atomic CD's DEMO1-3.DMO
-  are version 117 and the 1.3D demos older; `GAME.C:opendemoread` rejects all of them, so the
+- Demos: the released source has `BYTEVERSION` 116 (27 for the shareware build), the Atomic CD's
+  DEMO1-3.DMO are version 117 and the 1.3D demos (registered and shareware) have no version byte
+  yet (0 there); `GAME.C:opendemoread` rejects all of them, so the
   title loop shows the menu without playing demos (vanilla behavior of this source).
 
 ## Build and run
@@ -103,6 +117,8 @@ make                                   # build ./duke3d
 make CC=gcc                            # pick the compiler (Linux: gcc or clang)
 make run                               # build if needed, then play (fails if data/duke3d.grp is missing)
 make run ARGS="/v1 /l1 /s2"            # straight into E1L1 at skill 2 (the game's own options, /? lists them)
+make shareware data-shareware          # the shareware game: ./duke3d-shareware, data-shareware/
+make run-shareware
 ./run.sh -window 1280x960
 ```
 
@@ -117,7 +133,8 @@ make run ARGS="/v1 /l1 /s2"            # straight into E1L1 at skill 2 (the game
   with `/` as `-name=value`): `-window WxH`, `-fullscreen`, `-novsync`, `-nomouse`, `-hidden`
   (no window), `-game <dir>` (data directory; default `<executable dir>/data`, or `$DUKE3D_DATA`),
   `-cfg=Entry=value`, `-setupfile <file>` (MACT's own option; written with defaults if missing),
-  `-agentexec=<file>`, `-agent="<cmds>"`.
+  `-agentexec=<file>`, `-agent="<cmds>"`. With `-hidden`, SDL's dummy video driver is used (no
+  display needed).
 - Every mode is shown at 4:3, as on the monitors of the time (320x200 is stretched like mode 13h on
   a CRT), scaled with nearest neighbour. Cmd/Alt+Enter toggles fullscreen, Cmd+Q quits (macOS),
   closing the window quits like the menu does. The mouse is captured while the window has focus.
@@ -146,6 +163,7 @@ tools/agentshot.py --map E1L1 --pos -31243 7160 -158228 --ang 422 --horiz 100 --
     --pause --bench 120 --out /tmp/duke/shot
 tools/agentshot.py --map E2L1 --width 640 --height 480 --hud 0 --out /tmp/duke/e2l1
 tools/agentshot.py --map E4L1 --out /tmp/duke/e4l1        # episode 4 needs the Atomic data
+tools/agentshot.py --shareware --map E1L2 --out /tmp/duke/sw   # ./duke3d-shareware, data-shareware/
 tools/agentshot.py --map E1L1 --weapon chaingun --cmd "key Up 240" --cmd "key LCtrl 120" --out /tmp/duke/play
 tools/agentshot.py --title --out /tmp/duke/title          # title screen (12 s after start)
 tools/agentshot.py --map E1L1 --wav /tmp/duke/e1l1.wav --settle 600 --out /tmp/duke/a   # with audio
@@ -168,6 +186,7 @@ Outputs: `<out>.png` (native resolution, the frame's VGA palette at 8 bits per c
 `<out>.json`, `<out>.log` (game output and command line). The JSON is also printed. Exit code 0 means
 success. A run takes 2-5 s (level loading and the settle time).
 
+- `--shareware` runs `./duke3d-shareware` with `data-shareware/` (building it if needed).
 - Units are Build's: x/y in map units (a wall of 1024 is 1024 wide), z in units of 1/16 map unit
   (`ceilingz`/`floorz` scale; **larger z is lower**). `--pos` is the player's **eye**
   (`ps[].posx/posy/posz`; the player sprite is at posz + `PHEIGHT` (38<<8)).
@@ -300,6 +319,8 @@ Edits in the original files (each marked `SDL port`):
   declares `_MIDI_ServiceRoutine` static like MIDI.C; a pointer subtraction cast in MULTIVOC.C.
 - File names built in string literals (`char *fn = "game0.sav"; fn[4] = ...` in GAME.C,
   CONFIG.C, MENUES.C) are arrays: Watcom's literals were writable (savegames, demos).
+- `DUKE3D.H`: `VOLUMEALL` and `PLUTOPAK` are defined unless `VOLUMEONE` is (the shareware build
+  defines it on the command line; 3D Realms edited these lines by hand).
 - `GAME.C`: the text mode screen (`printstr`, `binscreen`) writes to a buffer instead of 0xb8000;
   `nextpage()` (ENGINE.C) shows the mode 13h buffer instead of copying it to 0xa0000.
 - `MMULTI.C:callcommit` does nothing (the COMMIT network driver is a DOS program): no multiplayer.

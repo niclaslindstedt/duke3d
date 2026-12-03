@@ -10,6 +10,7 @@ Examples
   tools/agentshot.py --map E2L3 --width 640 --height 480 --hud 0 --out /tmp/duke/x
   tools/agentshot.py --map E1L1 --cmd "noclip 1" --cmd "wait_tics 60" --settle 240 --out /tmp/duke/y
   tools/agentshot.py --title --out /tmp/duke/title      # the title screen / main menu, no level
+  tools/agentshot.py --shareware --map E1L1 --out /tmp/duke/sw   # the shareware game (episode 1)
 
 Outputs <out>.png (native resolution), <out>.json (bench + state), <out>.log (game output).
 Prints the JSON to stdout. Exit status 0 on success.
@@ -29,7 +30,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE = os.path.join(ROOT, "duke3d")
 DATA = os.path.join(ROOT, "data")
-AGENT_DIR = os.path.join(DATA, "agent")   # scratch files, also the agent's DUKE3D.CFG
+# --shareware: ./duke3d-shareware (VOLUMEONE) with data-shareware/
 
 # source/DUKE3D.H: KNEE_WEAPON .. GROW_WEAPON
 WEAPONS = ["knee", "pistol", "shotgun", "chaingun", "rpg", "pipebomb", "shrinker", "devastator",
@@ -43,7 +44,9 @@ MODES = [(320, 200), (320, 240), (320, 400), (360, 200), (640, 350), (640, 400),
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--map", help="level ExLy, e.g. E1L1 (episode 1-3 in the registered 1.3D data)")
+    p.add_argument("--map", help="level ExLy, e.g. E1L1 (E4 needs the Atomic data, the shareware has E1)")
+    p.add_argument("--shareware", action="store_true",
+                   help="run ./duke3d-shareware with data-shareware/ (make shareware data-shareware)")
     p.add_argument("--usermap", help="a .map file in data/ (the game's -map option)")
     p.add_argument("--title", action="store_true", help="no level: capture the title screen / menu")
     p.add_argument("--skill", type=int, default=2, help="0-4 (/s); 2 = Let's Rock (default)")
@@ -90,10 +93,16 @@ def weapon_name(name):
 
 
 def run(args):
+    global ENGINE, DATA
+    if args.shareware:
+        ENGINE = os.path.join(ROOT, "duke3d-shareware")
+        DATA = os.path.join(ROOT, "data-shareware")
+    AGENT_DIR = os.path.join(DATA, "agent")   # scratch files, also the agent's DUKE3D.CFG
     if not os.path.exists(ENGINE):
-        subprocess.run(["make", "-s", "-C", ROOT], check=True)
+        subprocess.run(["make", "-s", "-C", ROOT] + (["shareware"] if args.shareware else []), check=True)
     if not os.path.exists(os.path.join(DATA, "duke3d.grp")):
-        sys.exit("data/duke3d.grp missing: run 'make data'")
+        sys.exit(f"{os.path.relpath(DATA, ROOT)}/duke3d.grp missing: run 'make data" +
+                 ("-shareware'" if args.shareware else "'"))
     os.makedirs(AGENT_DIR, exist_ok=True)
     out = os.path.abspath(args.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)

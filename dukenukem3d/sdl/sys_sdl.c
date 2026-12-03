@@ -391,8 +391,11 @@ static void sys_atexit(void)
 	SDL_Quit();
 }
 
-/* the game data directory: -game <dir>, $DUKE3D_DATA, <executable dir>/data,
-   or the current directory */
+/* the game data directory: -game <dir>, $DUKE3D_DATA, <executable dir>/data
+   (data-shareware for the shareware build), or the current directory */
+#ifndef SDLPORT_DATADIR
+#define SDLPORT_DATADIR "data"
+#endif
 static void enter_datadir(const char *argv0)
 {
 	char exe[PATH_MAX], dir[PATH_MAX + 8];
@@ -417,7 +420,7 @@ static void enter_datadir(const char *argv0)
 	{
 		char *slash = strrchr(exe, '/');
 		if (slash) *slash = 0;
-		snprintf(dir, sizeof(dir), "%s/data", exe);
+		snprintf(dir, sizeof(dir), "%s/%s", exe, SDLPORT_DATADIR);
 		if (access(dir, F_OK) == 0 && chdir(dir) == 0) return;
 	}
 }
@@ -432,6 +435,8 @@ int main(int argc, char **argv)
 	for (i = 0; i < argc; i++) argv0[i] = strdup(argv[i]);
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	enter_datadir(argv[0]);
+	/* no window: SDL's dummy video driver, so no display is needed (headless Linux, CI) */
+	if (vid_hidden() && !getenv("SDL_VIDEODRIVER")) setenv("SDL_VIDEODRIVER", "dummy", 1);
 
 	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0)
 	{

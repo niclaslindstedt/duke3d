@@ -47,3 +47,51 @@ jobs:
 
       - name: Agent tool help
         run: python3 tools/agentshot.py -h
+
+  # Runs the game: the shareware v1.3D (3D Realms' freely distributable 3dduke13.zip, downloaded
+  # from archive.org at run time, never stored in the repository) with the shareware build.
+  smoke:
+    name: shareware smoke test (ubuntu)
+    runs-on: ubuntu-latest
+    env:
+      SW_URL: https://archive.org/download/3dduke13SW/Files%2Fv1.3d%20%281998%20Repack%29%2F3dduke13SW.zip
+      SW_SHA256: c67efd179022bc6d9bde54f404c707cbcbdc15423c20be72e277bc2bdddf3d0e
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsdl2-dev pkg-config unzip
+
+      - name: Cache the shareware archive
+        uses: actions/cache@v4
+        with:
+          path: ~/duke3d-shareware
+          key: duke3d-shareware-${{ env.SW_SHA256 }}
+
+      - name: Download the shareware
+        run: |
+          mkdir -p ~/duke3d-shareware
+          f=~/duke3d-shareware/3dduke13.zip
+          [ -f "$f" ] || curl -sSfL --retry 3 -o "$f" "$SW_URL"
+          echo "$SW_SHA256  $f" | sha256sum -c -
+
+      - name: Build
+        run: make shareware
+
+      - name: Game data
+        run: make data-shareware SWDIR=$HOME/duke3d-shareware
+
+      - name: Run E1L1 and E1L2
+        run: |
+          python3 tools/agentshot.py --shareware --map E1L1 --pause --out out/e1l1
+          python3 tools/agentshot.py --shareware --map E1L2 --weapon shotgun --width 640 --height 480 --out out/e1l2
+          python3 tools/agentshot.py --shareware --map E1L1 --weapon chaingun --cmd "key Up 120" --cmd "key LCtrl 60" --out out/play
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shareware-smoke
+          path: out/
