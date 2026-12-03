@@ -319,6 +319,8 @@ Edits in the original files (each marked `SDL port`):
   declares `_MIDI_ServiceRoutine` static like MIDI.C; a pointer subtraction cast in MULTIVOC.C.
 - File names built in string literals (`char *fn = "game0.sav"; fn[4] = ...` in GAME.C,
   CONFIG.C, MENUES.C) are arrays: Watcom's literals were writable (savegames, demos).
+  `GAME.C:minitext`/`minitextshade` uppercase each character into a local instead of writing it
+  back into the string (`*t = toupper(*t)` on literals such as the shareware's "ORDER").
 - `DUKE3D.H`: `VOLUMEALL` and `PLUTOPAK` are defined unless `VOLUMEONE` is (the shareware build
   defines it on the command line; 3D Realms edited these lines by hand).
 - `GAME.C`: the text mode screen (`printstr`, `binscreen`) writes to a buffer instead of 0xb8000;

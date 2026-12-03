@@ -279,9 +279,9 @@ int minitext(int x,int y,char *t,char p,char sb)
 
     while(*t)
     {
-        *t = toupper(*t);
-        if(*t == 32) {x+=5;t++;continue;}
-        else ac = *t - '!' + MINIFONT;
+        char ct = toupper(*t);  // SDL port: was *t = toupper(*t), which writes into string literals ("ORDER")
+        if(ct == 32) {x+=5;t++;continue;}
+        else ac = ct - '!' + MINIFONT;
 
         rotatesprite(x<<16,y<<16,65536L,0,ac,0,p,sb,0,0,xdim-1,ydim-1);
         x += 4; // tilesizx[ac]+1;
@@ -297,9 +297,9 @@ int minitextshade(int x,int y,char *t,char s,char p,char sb)
 
     while(*t)
     {
-        *t = toupper(*t);
-        if(*t == 32) {x+=5;t++;continue;}
-        else ac = *t - '!' + MINIFONT;
+        char ct = toupper(*t);  // SDL port: was *t = toupper(*t), which writes into string literals ("ORDER")
+        if(ct == 32) {x+=5;t++;continue;}
+        else ac = ct - '!' + MINIFONT;
 
         rotatesprite(x<<16,y<<16,65536L,0,ac,s,p,sb,0,0,xdim-1,ydim-1);
         x += 4; // tilesizx[ac]+1;
