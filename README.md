@@ -30,9 +30,9 @@ own copy of the game (an install, or the CD image):
     make data                              # from ~/Games/duke3d
     make data GAMEDIR=/path/to/duke3d      # DUKE3D.GRP, DUKE.RTS (+ demos) -> data/
 
-The registered 1.3D CD works (episodes 1-3); an Atomic Edition (1.4/1.5) GRP adds episode 4.
-`make data` also puts the CON scripts of the 1.5 source release next to the GRP, as the 1.5 code
-cannot compile the 1.3D ones.
+GAMEDIR can be an installed game, a CD image (.iso or .bin/.cue) or a .zip of one. The Atomic
+Edition (1.4/1.5, episodes 1-4) matches the source; the registered 1.3D CD works for episodes 1-3.
+`make data` also puts the CON scripts of the 1.5 source release next to the GRP.
 
 ## Build and run
 

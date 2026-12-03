@@ -7663,7 +7663,7 @@ void main(int argc,char **argv)
 
 char opendemoread(char which_demo) // 0 = mine
 {
-    char *d = "demo_.dmo";
+    char d[] = "demo_.dmo";  // SDL port: an array; the code writes into it (Watcom string literals were writable)
     char ver;
     short i;
 

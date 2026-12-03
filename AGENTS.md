@@ -24,11 +24,12 @@ duke3d/
   Makefile           make / make data / make run / make clean  (wraps dukenukem3d/Makefile.sdl)
   run.sh             starts ./duke3d (builds first if missing); extra args are passed through
   tools/agentshot.py automation: start a level, place the player, screenshot, fps/state JSON
+  tools/getdata.sh, tools/bin2iso.py   `make data`: game data from an install, CD image or zip
   .github/workflows/build.yml  CI: compile on Linux (gcc, clang, x86_64 + aarch64) and macOS; no game data
   duke3d             built executable (engine, game, sound in one binary)
   data/              game data: local only, git-ignored, NEVER commit or publish
-    duke3d.grp       the game's group file (art, maps, sounds, music, CONs of 1.3D)
-    duke.rts         Remote Ridicule sounds; demo1.dmo, demo2.dmo (1.3D demos, see Game data)
+    duke3d.grp       the game's group file (art, maps, sounds, music, CONs)
+    duke.rts         Remote Ridicule sounds; demo*.dmo (not playable by this version, see Game data)
     game.con, defs.con, user.con   copied from dukenukem3d/testdata/ (the 1.5 CON scripts, GPL)
     DUKE3D.CFG       written on first start with SETUP.EXE's defaults; your settings
     agent/           scratch scripts, the agent's own setup file, captures of tools/agentshot.py
@@ -60,25 +61,34 @@ Check `git status` before committing. To set up a checkout from your own copy:
 
 ```
 make data                          # GAMEDIR defaults to ~/Games/duke3d
-make data GAMEDIR=/path/to/duke3d  # an installed game, a CD image (.iso), or a directory with one
+make data GAMEDIR=/path/to/duke3d  # an installed game, a CD image (.iso, or .bin/.cue), a .zip of one,
+                                   # or a directory with one of these
 ```
 
-This copies `DUKE3D.GRP`, `DUKE.RTS`, `DEMO1.DMO`, `DEMO2.DMO` (lowercased) and the 1.5 CON files
-from `dukenukem3d/testdata/`. Reading a CD image needs `bsdtar` (macOS: built in as `tar`;
-Debian/Ubuntu: `libarchive-tools`). On this machine `~/Games/duke3d` holds
-`Duke_Nukem_3D_Complete_Version_3D_Realms_1996.iso`: the **registered 1.3D** CD (DUKE3D.GRP of
-26,524,524 bytes in `DN3DINST/`), episodes 1-3.
+`tools/getdata.sh` copies `DUKE3D.GRP`, `DUKE.RTS` and the demos (lowercased) from the game's install
+directory of the CD (`ATOMINST/`, `DN3DINST/`), and the Makefile adds the 1.5 CON files from
+`dukenukem3d/testdata/`. A raw `.bin` image (2352-byte sectors, as in Redump sets) is converted
+with `tools/bin2iso.py`; reading a CD image needs `bsdtar` (macOS: built in as `tar`;
+Debian/Ubuntu: `libarchive-tools`) and `unzip` for a `.zip`. In a directory with several images,
+the one with "atomic" in its name is used. It prints which GRP it found (by size).
 
-1.3D data with the 1.5 code:
-- The 1.5 code (`GAMEDEF.C`) cannot compile the 1.3D CON scripts inside the 1.3D GRP (the
-  `gamestartup` command takes more parameters in 1.4/1.5), so `make data` puts the 1.5 CONs from
-  the source release next to the GRP; the game reads files from the directory before the GRP
-  (`CACHE1D.C:kopen4load`). Everything of episodes 1-3 is there; the Atomic Edition additions
-  (episode 4 levels, the new enemies' art and sounds, the PLUTOPAK title sprite) are not in 1.3D
-  data: the game shows nothing / plays nothing where it uses them. An Atomic (1.4/1.5) GRP works
-  with the same files.
-- The 1.3D demos are recorded with another game version: `GAME.C:opendemoread` rejects them
-  (version byte) and the title loop goes on without demos, as 1.5 would.
+On this machine `~/Games/duke3d` holds:
+- `Duke Nukem 3D (USA) (Atomic Edition).zip`: the Atomic Edition CD (Redump .bin/.cue, from
+  archive.org), DUKE3D.GRP of 44,356,548 bytes in `ATOMINST/`: episodes 1-4. This is what
+  `make data` uses, and the version of the source.
+- `Duke_Nukem_3D_Complete_Version_3D_Realms_1996.iso`: the registered 1.3D CD (DUKE3D.GRP of
+  26,524,524 bytes in `DN3DINST/`), episodes 1-3. `make data GAMEDIR=~/Games/duke3d/Duke_Nukem_3D_Complete_Version_3D_Realms_1996.iso`.
+
+Versions:
+- The CON scripts are always the 1.5 ones of the source release (the game reads files in its
+  directory before the GRP, `CACHE1D.C:kopen4load`), as the 1.5 patch installed them. The Atomic
+  CD has the 1.4 scripts (a few differences, e.g. the blimp's respawn action); the 1.5 code cannot
+  compile the 1.3D scripts inside a 1.3D GRP (`gamestartup` takes more parameters since 1.4).
+- With 1.3D data the Atomic additions (episode 4, the new enemies' art and sounds, the "Atomic"
+  title logo) are missing: the game shows / plays nothing where it uses them.
+- Demos: the released source has `BYTEVERSION` 116 (`DUKE3D.H`), the Atomic CD's DEMO1-3.DMO
+  are version 117 and the 1.3D demos older; `GAME.C:opendemoread` rejects all of them, so the
+  title loop shows the menu without playing demos (vanilla behavior of this source).
 
 ## Build and run
 
@@ -135,6 +145,7 @@ tools/agentshot.py --map E1L1 --out /tmp/duke/e1l1
 tools/agentshot.py --map E1L1 --pos -31243 7160 -158228 --ang 422 --horiz 100 --weapon shotgun \
     --pause --bench 120 --out /tmp/duke/shot
 tools/agentshot.py --map E2L1 --width 640 --height 480 --hud 0 --out /tmp/duke/e2l1
+tools/agentshot.py --map E4L1 --out /tmp/duke/e4l1        # episode 4 needs the Atomic data
 tools/agentshot.py --map E1L1 --weapon chaingun --cmd "key Up 240" --cmd "key LCtrl 120" --out /tmp/duke/play
 tools/agentshot.py --title --out /tmp/duke/title          # title screen (12 s after start)
 tools/agentshot.py --map E1L1 --wav /tmp/duke/e1l1.wav --settle 600 --out /tmp/duke/a   # with audio
@@ -287,6 +298,8 @@ Edits in the original files (each marked `SDL port`):
   (ignored by Watcom) lost it; `<sys\types.h>` became `<sys/types.h>`;
   `MULTIVOC.C:MV_PlayLoopedRaw` `length` is `unsigned long` like its declaration; `_MIDI.H`
   declares `_MIDI_ServiceRoutine` static like MIDI.C; a pointer subtraction cast in MULTIVOC.C.
+- File names built in string literals (`char *fn = "game0.sav"; fn[4] = ...` in GAME.C,
+  CONFIG.C, MENUES.C) are arrays: Watcom's literals were writable (savegames, demos).
 - `GAME.C`: the text mode screen (`printstr`, `binscreen`) writes to a buffer instead of 0xb8000;
   `nextpage()` (ENGINE.C) shows the mode 13h buffer instead of copying it to 0xa0000.
 - `MMULTI.C:callcommit` does nothing (the COMMIT network driver is a DOS program): no multiplayer.

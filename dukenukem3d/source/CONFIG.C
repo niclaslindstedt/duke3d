@@ -518,7 +518,7 @@ void readsavenames(void)
 {
     long dummy;
     short i;
-    char *fn = {"game_.sav"};
+    char fn[] = "game_.sav";  // SDL port: an array; the code writes into it (Watcom string literals were writable)
     FILE *fil;
 
     for (i=0;i<10;i++)
