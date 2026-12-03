@@ -321,6 +321,7 @@ Edits in the original files (each marked `SDL port`):
   CONFIG.C, MENUES.C) are arrays: Watcom's literals were writable (savegames, demos).
   `GAME.C:minitext`/`minitextshade` uppercase each character into a local instead of writing it
   back into the string (`*t = toupper(*t)` on literals such as the shareware's "ORDER").
+  `GAME.C:gameexit` points `t` at "" instead of writing a 0 into the caller's literal `" "`.
 - `DUKE3D.H`: `VOLUMEALL` and `PLUTOPAK` are defined unless `VOLUMEONE` is (the shareware build
   defines it on the command line; 3D Realms edited these lines by hand).
 - `GAME.C`: the text mode screen (`printstr`, `binscreen`) writes to a buffer instead of 0xb8000;

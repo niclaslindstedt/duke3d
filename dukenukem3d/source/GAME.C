@@ -2005,7 +2005,7 @@ void gameexit(char *t)
         }*/
         if(true)
         {
-            if(*t == ' ' && *(t+1) == 0) *t = 0;
+            if(*t == ' ' && *(t+1) == 0) t = "";  // SDL port: was *t = 0, a write into the literal " " of the callers
             printf("\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n");
             printf("%s%s","\n",t);
         }
